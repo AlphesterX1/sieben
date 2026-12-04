@@ -157,7 +157,7 @@ function AuthScreen() {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-6">
       <div className="w-full max-w-sm space-y-4">
-        <div className="text-center"><Dumbbell className="mx-auto text-emerald-400" size={40} /><h1 className="text-3xl font-black mt-2">Sieben</h1><p className="text-zinc-400 text-sm">Show up. Get stronger. Beat your roommates.</p></div>
+        <div className="text-center"><img src="/logo.png" alt="Sieben" className="mx-auto h-24 w-auto" /><h1 className="text-3xl font-black mt-2">Sieben</h1><p className="text-zinc-400 text-sm">Show up. Get stronger. Beat your roommates.</p></div>
         <Input className="w-full" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Input className="w-full" type="password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
         {err && <p className="text-rose-400 text-xs">{err}</p>}
@@ -623,7 +623,7 @@ export default function SemesterGymPortal() {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-28 overflow-x-hidden">
       <header className="sticky top-0 z-40 h-14 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 flex items-center px-4 gap-4">
-        <Dumbbell className="text-emerald-400" size={20} /><b className="font-black">Sieben</b>
+        <img src="/logo.png" alt="" className="h-8 w-auto" /><b className="font-black">Sieben</b>
         <nav className="hidden md:flex gap-1 ml-6">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-lg text-sm ${tab === k ? "bg-zinc-800 text-emerald-400" : "text-zinc-400"}`}>{l}</button>)}</nav>
         <button className="ml-auto flex items-center gap-2" onClick={() => setAccount(true)}><span className="text-sm text-zinc-300 hidden sm:block">{profile.name}</span><Avatar p={profile} size="w-8 h-8" text="text-base" /></button>
       </header>
