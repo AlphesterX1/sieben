@@ -105,7 +105,21 @@ function computeStats(uid, profile, all) {
 }
 
 /* ---------- Small UI pieces ---------- */
-const Avatar = ({ p, size = "w-9 h-9", text = "text-lg" }) => (
+const resizePhoto = (file, max = 192) => new Promise((res, rej) => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const sq = Math.min(img.width, img.height), c = document.createElement("canvas");
+    c.width = c.height = max;
+    c.getContext("2d").drawImage(img, (img.width - sq) / 2, (img.height - sq) / 2, sq, sq, 0, 0, max, max);
+    URL.revokeObjectURL(url);
+    res(c.toDataURL("image/jpeg", 0.82));
+  };
+  img.onerror = rej;
+  img.src = url;
+});
+const Avatar = ({ p, size = "w-9 h-9", text = "text-lg" }) => p?.photo ? (
+  <img src={p.photo} alt="" className={`${size} rounded-full object-cover shrink-0`} />
+) : (
   <div className={`${size} ${text} rounded-full bg-gradient-to-br ${GRADS[p?.grad ?? 0]} flex items-center justify-center shrink-0`}>{p?.emoji || "💪"}</div>
 );
 const Card = ({ children, className = "" }) => <div className={`bg-zinc-900 border border-zinc-800 rounded-2xl p-4 ${className}`}>{children}</div>;
@@ -114,10 +128,10 @@ const Btn = ({ children, className = "", ...p }) => (
 );
 const Primary = (p) => <Btn {...p} className={`bg-emerald-400 text-zinc-950 hover:bg-emerald-300 ${p.className || ""}`} />;
 const Ghost = (p) => <Btn {...p} className={`bg-zinc-800 text-zinc-200 hover:bg-zinc-700 ${p.className || ""}`} />;
-const Input = (p) => <input {...p} className={`bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-400 ${p.className || ""}`} />;
+const Input = (p) => <input {...p} className={`bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-zinc-100 outline-none focus:border-emerald-400 ${p.className || ""}`} />;
 const Modal = ({ title, onClose, children }) => (
   <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-    <div className="bg-zinc-950 border border-zinc-800 w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="bg-zinc-950 border border-zinc-800 w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
       <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-lg">{title}</h3><button onClick={onClose}><X size={20} /></button></div>
       {children}
     </div>
@@ -165,6 +179,14 @@ function Onboarding({ uid, existing, onDone }) {
   return (
     <div className="space-y-4">
       <Input className="w-full" placeholder="Display name" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
+      <div className="flex items-center gap-3">
+        <Avatar p={p} size="w-16 h-16" text="text-3xl" />
+        <div className="flex flex-wrap gap-2">
+          <label className="px-4 py-2.5 rounded-xl bg-zinc-800 text-sm font-semibold cursor-pointer">Upload photo
+            <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setP({ ...p, photo: await resizePhoto(f) }); }} /></label>
+          {p.photo && <Ghost onClick={() => setP({ ...p, photo: "" })}>Remove photo</Ghost>}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">{EMOJIS.map((e) => <button key={e} onClick={() => setP({ ...p, emoji: e })} className={`w-10 h-10 rounded-xl text-xl ${p.emoji === e ? "bg-zinc-700 ring-2 ring-emerald-400" : "bg-zinc-800"}`}>{e}</button>)}</div>
       <div className="flex gap-2">{GRADS.map((g, i) => <button key={i} onClick={() => setP({ ...p, grad: i })} className={`w-8 h-8 rounded-full bg-gradient-to-br ${g} ${p.grad === i ? "ring-2 ring-white" : ""}`} />)}</div>
       <div><label className="text-sm text-zinc-300">Weekly goal: <b className="text-emerald-400">{p.weeklyGoal}</b> sessions</label>
@@ -197,6 +219,16 @@ function AccountModal({ user, profile, onClose }) {
 }
 
 /* ---------- Workout tab ---------- */
+const Stepper = ({ label, value, step, onChange }) => (
+  <div className="flex items-center gap-1">
+    <button className="w-11 h-11 shrink-0 bg-zinc-800 rounded-lg" onClick={() => onChange(Math.max(0, (+value || 0) - step))}><Minus size={16} className="mx-auto" /></button>
+    <div className="flex-1 min-w-0 relative">
+      <Input type="number" inputMode="decimal" className="w-full h-11 text-center px-1 pb-3" value={value} onChange={(ev) => onChange(ev.target.value)} />
+      <span className="absolute inset-x-0 bottom-0.5 text-center text-[9px] text-zinc-500 pointer-events-none">{label}</span>
+    </div>
+    <button className="w-11 h-11 shrink-0 bg-zinc-800 rounded-lg" onClick={() => onChange((+value || 0) + step)}><Plus size={16} className="mx-auto" /></button>
+  </div>
+);
 function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
@@ -258,7 +290,7 @@ function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
 
   if (!session) return (
     <div className="space-y-4">
-      <Card className="flex items-center gap-3"><label className="text-sm text-zinc-400">Workout date</label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Card>
+      <Card className="flex flex-wrap items-center gap-3"><label className="text-sm text-zinc-400">Workout date</label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Card>
       <Ghost className="w-full" onClick={() => start(null)}>Start freestyle session</Ghost>
       {templates.length === 0 && <Card><p className="text-sm text-zinc-400">No templates yet. Add a starter pack in the Templates tab to get one-tap workouts.</p></Card>}
       <div className="grid sm:grid-cols-2 gap-3">
@@ -282,28 +314,29 @@ function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
           <span>{doneSets}/{totalSets} sets</span>
           <div className="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} /></div>
         </div>
-        <div className="flex items-center gap-2 text-xs"><Timer size={14} className="text-amber-400" />
+        <div className="flex flex-wrap items-center gap-2 text-xs"><Timer size={14} className="text-amber-400" />
           {[60, 90, 120].map((p) => <button key={p} onClick={() => setRest({ preset: p, left: 0 })} className={`px-2 py-1 rounded-md ${rest.preset === p ? "bg-amber-400 text-zinc-950" : "bg-zinc-800"}`}>{p}s</button>)}
           <span className="font-mono text-amber-400 ml-auto">{rest.left > 0 ? `Rest ${mmss(rest.left)}` : "Ready"}</span>
           <button className="text-zinc-400 underline" onClick={() => setRest({ ...rest, left: 0 })}>reset</button></div>
       </div>
       {session.exercises.map((e, ei) => (
         <Card key={ei} className={e.skipped ? "opacity-50" : ""}>
-          <div className="flex items-center gap-2 mb-3"><b className="flex-1">{e.name}</b>
+          <div className="flex flex-wrap items-center gap-2 mb-3"><b className="flex-1 min-w-[8rem]">{e.name}</b>
             <button onClick={() => setEx(ei, { bw: !e.bw })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.bw ? "Bodyweight ✓" : "BW?"}</button>
             <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button></div>
           {!e.skipped && <>
             {e.sets.map((s, si) => (
-              <div key={si} className="flex items-center gap-2 mb-2">
-                <span className="w-5 text-xs text-zinc-500">{si + 1}</span>
-                <div className="flex items-center gap-1"><button className="w-8 h-8 bg-zinc-800 rounded-lg" onClick={() => upd(ei, si, { w: Math.max(0, (+s.w || 0) - 2.5) })}><Minus size={14} className="mx-auto" /></button>
-                  <Input type="number" className="w-16 text-center" value={s.w} onChange={(ev) => upd(ei, si, { w: ev.target.value })} />
-                  <button className="w-8 h-8 bg-zinc-800 rounded-lg" onClick={() => upd(ei, si, { w: (+s.w || 0) + 2.5 })}><Plus size={14} className="mx-auto" /></button><span className="text-xs text-zinc-500">{e.bw ? "+kg" : "kg"}</span></div>
-                <div className="flex items-center gap-1"><button className="w-8 h-8 bg-zinc-800 rounded-lg" onClick={() => upd(ei, si, { r: Math.max(0, (+s.r || 0) - 1) })}><Minus size={14} className="mx-auto" /></button>
-                  <Input type="number" className="w-12 text-center" value={s.r} onChange={(ev) => upd(ei, si, { r: ev.target.value })} />
-                  <button className="w-8 h-8 bg-zinc-800 rounded-lg" onClick={() => upd(ei, si, { r: (+s.r || 0) + 1 })}><Plus size={14} className="mx-auto" /></button></div>
-                <button onClick={() => upd(ei, si, { done: !s.done })} className={`w-10 h-10 rounded-xl ml-auto flex items-center justify-center ${s.done ? "bg-emerald-400 text-zinc-950" : "bg-zinc-800"}`}><Check size={18} /></button>
-                {s.done && <span className="text-[10px] text-cyan-400 w-20">1RM {fmt(e1rm(s.w, s.r, e.bw))}{s.pr && <b className="block text-amber-400">NEW PR!</b>}</span>}
+              <div key={si} className="mb-3 bg-zinc-950/60 rounded-xl p-2">
+                <div className="flex items-center gap-2 mb-2 text-xs">
+                  <span className="text-zinc-400 font-semibold">Set {si + 1}</span>
+                  {s.done && <span className="text-cyan-400">1RM {fmt(e1rm(s.w, s.r, e.bw))}</span>}
+                  {s.pr && <b className="text-amber-400">NEW PR!</b>}
+                  <button onClick={() => upd(ei, si, { done: !s.done })} className={`ml-auto h-10 px-4 rounded-xl flex items-center gap-1 font-semibold text-sm ${s.done ? "bg-emerald-400 text-zinc-950" : "bg-zinc-800"}`}><Check size={18} />{s.done ? "Done" : "Mark done"}</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Stepper label={e.bw ? "+kg" : "kg"} value={s.w} step={2.5} onChange={(v) => upd(ei, si, { w: v })} />
+                  <Stepper label="reps" value={s.r} step={1} onChange={(v) => upd(ei, si, { r: v })} />
+                </div>
               </div>
             ))}
             <div className="flex gap-2 mt-2"><Ghost onClick={() => addSet(ei)} className="!py-1.5">+ Add set</Ghost><Ghost onClick={() => delSet(ei)} className="!py-1.5">Remove set</Ghost></div></>}
@@ -322,7 +355,7 @@ function Wrap({ secs, canSave, onClose, onSave }) {
     <Modal title="Wrap up" onClose={onClose}>
       <div className="space-y-4">
         <div><label className="text-sm text-zinc-400">Duration (min)</label><Input className="w-full" type="number" value={dur} onChange={(e) => setDur(+e.target.value)} /></div>
-        <div className="grid grid-cols-4 gap-2">{INTENSITY.map((i) => <button key={i} onClick={() => setI(i)} className={`py-2 rounded-lg text-xs ${intensity === i ? "bg-emerald-400 text-zinc-950 font-bold" : "bg-zinc-800"}`}>{i}</button>)}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{INTENSITY.map((i) => <button key={i} onClick={() => setI(i)} className={`py-2 rounded-lg text-xs ${intensity === i ? "bg-emerald-400 text-zinc-950 font-bold" : "bg-zinc-800"}`}>{i}</button>)}</div>
         <Input className="w-full" placeholder="Note for the feed (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         {canSave && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveTpl} onChange={(e) => setSaveTpl(e.target.checked)} className="accent-emerald-400" />Save changes back to template</label>}
         <Primary className="w-full" onClick={() => onSave({ intensity, note, duration: dur, saveTpl: canSave && saveTpl })}>Log workout</Primary>
@@ -364,15 +397,16 @@ function TemplateEditor({ t, onSave, onClose }) {
         <select className="w-full bg-zinc-800 rounded-lg p-2 text-sm" value={d.split} onChange={(e) => setD({ ...d, split: e.target.value })}>{SPLITS.map((s) => <option key={s}>{s}</option>)}</select>
         <div className="flex gap-2">{TAGS.map((c) => <button key={c} onClick={() => setD({ ...d, color: c })} className={`w-7 h-7 rounded-full ${TAGCLS[c]} ${d.color === c ? "ring-2 ring-white" : ""}`} />)}</div>
         {d.exercises.map((e, i) => (
-          <div key={i} className="grid grid-cols-12 gap-1 items-center">
-            <Input className="col-span-5" list="lifts" value={e.name} onChange={(ev) => setE(i, { name: ev.target.value })} />
-            <Input className="col-span-2" type="number" value={e.sets} onChange={(ev) => setE(i, { sets: +ev.target.value })} />
-            <Input className="col-span-2" type="number" value={e.reps} onChange={(ev) => setE(i, { reps: +ev.target.value })} />
-            <Input className="col-span-2" type="number" value={e.weight} onChange={(ev) => setE(i, { weight: +ev.target.value })} />
-            <button onClick={() => setD({ ...d, exercises: d.exercises.filter((_, j) => j !== i) })}><X size={16} className="text-rose-400" /></button>
+          <div key={i} className="bg-zinc-900 rounded-xl p-3 space-y-2">
+            <div className="flex gap-2">
+              <Input className="flex-1 min-w-0" list="lifts" value={e.name} onChange={(ev) => setE(i, { name: ev.target.value })} />
+              <button className="p-2" onClick={() => setD({ ...d, exercises: d.exercises.filter((_, j) => j !== i) })}><X size={18} className="text-rose-400" /></button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px] text-zinc-400">
+              {[["Sets", "sets"], ["Reps", "reps"], ["Weight (kg)", "weight"]].map(([l, k]) => <label key={k}>{l}<Input type="number" inputMode="decimal" className="w-full mt-1" value={e[k]} onChange={(ev) => setE(i, { [k]: +ev.target.value })} /></label>)}
+            </div>
           </div>
         ))}
-        <p className="text-[11px] text-zinc-500">Columns: exercise, sets, reps, weight (kg)</p>
         <datalist id="lifts">{LIFTS.map((l) => <option key={l} value={l} />)}</datalist>
         <Ghost className="w-full" onClick={() => setD({ ...d, exercises: [...d.exercises, ex("Squat")] })}>+ Add exercise</Ghost>
         <Primary className="w-full" onClick={() => onSave(d)}>Save template</Primary>
@@ -412,7 +446,7 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
           return (
             <button key={d} onClick={() => setSel(d)} className={`aspect-square rounded-lg p-1 flex flex-col items-center justify-between text-xs ${sel === d ? "ring-2 ring-emerald-400" : ""} ${d === today() ? "bg-zinc-800" : "bg-zinc-900"} ${scope === "me" && ws.length ? "!bg-emerald-400/20" : ""}`}>
               <span className="text-zinc-300">{+d.slice(8)}</span>
-              {scope === "me" ? (ws[0] && <span className="text-[9px] text-emerald-400 leading-none">{ws[0].split}{ws.some((w) => w.prs) && "★"}</span>)
+              {scope === "me" ? (ws[0] && <span className="text-[9px] text-emerald-400 leading-none truncate max-w-full">{ws[0].split}{ws.some((w) => w.prs) && "★"}</span>)
                 : <div className="flex flex-wrap justify-center gap-px">{[...new Set(ws.map((w) => w.uid))].slice(0, 4).map((u) => <span key={u} className="text-[9px]">{profiles[u]?.emoji}</span>)}</div>}
             </button>
           );
@@ -480,11 +514,11 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
             <div className="text-sm font-semibold truncate">{sorted[i].profile?.name}</div><div className="text-xs text-emerald-400">{fmt(sorted[i][key])} pts</div></button>
         ))}
       </div>
-      <Card className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-zinc-400 text-xs text-left"><th>#</th><th>Name</th><th>Wkts</th><th>Streak</th><th>Growth</th><th>PRs</th><th>Score</th></tr></thead>
+      <Card className="overflow-x-auto !p-2 sm:!p-4"><table className="w-full text-sm"><thead><tr className="text-zinc-400 text-xs text-left"><th>#</th><th>Name</th><th>Wkts</th><th className="hidden sm:table-cell">Streak</th><th>Growth</th><th className="hidden sm:table-cell">PRs</th><th>Score</th></tr></thead>
         <tbody>{sorted.map((r, i) => (
           <tr key={r.uid} className="border-t border-zinc-800 cursor-pointer" onClick={() => onProfile(r.uid)}>
-            <td className="py-2">{i + 1}</td><td>{r.profile?.name} {r.uid === crown.uid && <span className="text-amber-400 text-xs">👑 {crown.title}</span>} {r.uid === uid && <span className="text-[10px] bg-emerald-400 text-zinc-950 rounded px-1">YOU</span>}</td>
-            <td>{r.total}</td><td>{r.streak}</td><td>{fmt(r.growth, 1)}%</td><td>{r.prs}</td><td className="font-bold text-emerald-400">{fmt(r[key])}</td></tr>))}</tbody></table></Card>
+            <td className="py-2">{i + 1}</td><td className="pr-2 max-w-[9rem]"><div className="truncate">{r.profile?.name}</div><div className="sm:hidden text-[10px] text-zinc-500">🔥{r.streak} · {r.prs} PRs</div>{r.uid === crown.uid && <span className="text-amber-400 text-xs">👑 {crown.title}</span>} {r.uid === uid && <span className="text-[10px] bg-emerald-400 text-zinc-950 rounded px-1">YOU</span>}</td>
+            <td>{r.total}</td><td className="hidden sm:table-cell">{r.streak}</td><td>{fmt(r.growth, 1)}%</td><td className="hidden sm:table-cell">{r.prs}</td><td className="font-bold text-emerald-400">{fmt(r[key])}</td></tr>))}</tbody></table></Card>
     </div>
   );
 }
@@ -514,7 +548,7 @@ function FeedTab({ uid, workouts, profiles, crown, onProfile }) {
         <button className="flex items-center gap-2 mb-2" onClick={() => onProfile(w.uid)}><Avatar p={profiles[w.uid]} /><div className="text-left"><b className="text-sm">{profiles[w.uid]?.name}</b>{w.uid === crown.uid && <span className="text-amber-400 text-xs ml-1">👑 {crown.title}</span>}<div className="text-xs text-zinc-400">{w.date} · {w.duration}min · {w.intensity}</div></div></button>
         <div className="font-semibold">{w.title} <span className="text-xs text-zinc-400">{w.split}</span>{w.prs > 0 && <span className="ml-2 text-xs bg-amber-400 text-zinc-950 rounded-full px-2 py-0.5">{w.prs} PR</span>}</div>
         {w.note && <p className="text-sm italic text-zinc-400">"{w.note}"</p>}
-        <div className="grid grid-cols-2 gap-1 my-2 text-xs">{w.exercises.map((e, i) => <div key={i} className="bg-zinc-800 rounded-lg px-2 py-1">{e.sets.some((s) => s.pr) && <Star size={12} className="inline text-amber-400 mr-1" />}{e.name} · {e.sets.length} sets</div>)}</div>
+        <div className="grid grid-cols-2 gap-1 my-2 text-xs">{w.exercises.map((e, i) => <div key={i} className="bg-zinc-800 rounded-lg px-2 py-1 truncate">{e.sets.some((s) => s.pr) && <Star size={12} className="inline text-amber-400 mr-1" />}{e.name} · {e.sets.length} sets</div>)}</div>
         <div className="flex gap-2">{["🔥", "💪", "🏆"].map((e) => { const l = w.reactions?.[e] || []; return <button key={e} onClick={() => react(w, e)} className={`px-3 py-1 rounded-full text-sm ${l.includes(uid) ? "bg-emerald-400/20 ring-1 ring-emerald-400" : "bg-zinc-800"}`}>{e} {l.length}</button>; })}</div>
       </Card>))}</div>
   );
@@ -587,13 +621,13 @@ export default function SemesterGymPortal() {
   const deploy = (d) => { setDeployDate(d || today()); setTab("workout"); };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-24">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-28 overflow-x-hidden">
       <header className="sticky top-0 z-40 h-14 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 flex items-center px-4 gap-4">
         <Dumbbell className="text-emerald-400" size={20} /><b className="font-black">Sieben</b>
         <nav className="hidden md:flex gap-1 ml-6">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-lg text-sm ${tab === k ? "bg-zinc-800 text-emerald-400" : "text-zinc-400"}`}>{l}</button>)}</nav>
         <button className="ml-auto flex items-center gap-2" onClick={() => setAccount(true)}><span className="text-sm text-zinc-300 hidden sm:block">{profile.name}</span><Avatar p={profile} size="w-8 h-8" text="text-base" /></button>
       </header>
-      <main className="max-w-3xl mx-auto p-4">
+      <main className="max-w-3xl mx-auto p-3 sm:p-4">
         {tab === "workout" && <WorkoutTab uid={user.uid} templates={templates} workouts={workouts} profile={profile} initialDate={deployDate} />}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} onDeploy={() => deploy()} />}
         {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
