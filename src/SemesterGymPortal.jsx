@@ -229,7 +229,7 @@ const Stepper = ({ label, value, step, onChange }) => (
     <button className="w-11 h-11 shrink-0 bg-zinc-800 rounded-lg" onClick={() => onChange((+value || 0) + step)}><Plus size={16} className="mx-auto" /></button>
   </div>
 );
-function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
+function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, onTemplateStarted, profile }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
   const [elapsed, setElapsed] = useState(0);
@@ -242,8 +242,8 @@ function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
     return () => clearInterval(t);
   }, [!!session]);
 
-  const history = useMemo(() => liftPeaks(workouts.filter((w) => w.uid === uid), profile?.baselines), [workouts, uid, profile]);
-  const histBest = (name) => Math.max(0, ...(history[name] || []).map((p) => p.v));
+  const history = useMemo(() => workouts.filter((w) => w.uid === uid), [workouts, uid]);
+  const histBest = (name) => Math.max(0, ...history.flatMap((w) => (w.exercises || []).filter((e) => e.name === name).flatMap((e) => (e.sets || []).filter((set) => set.done).map((set) => +set.w || 0))));
 
   const start = (t) => {
     setElapsed(0);
@@ -253,13 +253,16 @@ function WorkoutTab({ uid, templates, workouts, initialDate, profile }) {
         sets: Array.from({ length: e.sets }, () => ({ w: e.weight, r: e.reps, done: false, pr: false })) })),
     });
   };
+  useEffect(() => {
+    if (initialTemplate) { start(initialTemplate); onTemplateStarted?.(); }
+  }, [initialTemplate]);
   const upd = (ei, si, patch) => setSession((s) => {
     const exs = s.exercises.map((e, i) => i !== ei ? e : { ...e, sets: e.sets.map((st, j) => {
       if (j !== si) return st;
       const n = { ...st, ...patch };
       if ("done" in patch && patch.done) {
-        const mine = Math.max(0, ...e.sets.filter((x, k) => k !== si && x.pr).map((x) => e1rm(x.w, x.r, e.bw)));
-        n.pr = e1rm(n.w, n.r, e.bw) > Math.max(histBest(e.name), mine) && histBest(e.name) > 0;
+        const mine = Math.max(0, ...e.sets.filter((x, k) => k !== si && x.pr).map((x) => +x.w || 0));
+        n.pr = (+n.w || 0) > Math.max(histBest(e.name), mine) && histBest(e.name) > 0;
         setRest((r) => ({ ...r, left: r.preset }));
       }
       if (patch.done === false) n.pr = false;
@@ -364,6 +367,100 @@ function Wrap({ secs, canSave, onClose, onSave }) {
   );
 }
 
+
+/* ---------- Profile dashboard ---------- */
+function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, onProfile }) {
+  const prs = Object.entries((workouts.filter((w) => w.uid === me.uid).flatMap((w) => w.exercises || [])).reduce((acc, e) => {
+    const best = Math.max(0, ...(e.sets || []).filter((set) => set.done).map((set) => +set.w || 0));
+    if (best > 0) acc[e.name] = Math.max(acc[e.name] || 0, best);
+    return acc;
+  }, {}))
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 4);
+  const last = workouts.filter((w) => w.uid === me.uid)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
+  const leader = rows.find((r) => r.uid === crown.uid);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-emerald-400 font-bold">Your training overview</p>
+          <h1 className="text-3xl sm:text-4xl font-black mt-1">Welcome back, {profile.name}</h1>
+          <p className="text-sm text-zinc-400 mt-1">Every session moves you forward.</p>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 rounded-full px-3 py-2">
+          <Flame size={15} className="text-amber-400" /> {me.streak} day streak
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Card>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-semibold">Personal records</p>
+            <Trophy size={17} className="text-amber-400" />
+          </div>
+          {prs.length ? prs.map((p) => (
+            <div key={p.name} className="flex items-center justify-between py-2 border-t border-zinc-800 first:border-0">
+              <span className="text-sm text-zinc-300">{p.name}</span>
+              <b className="text-emerald-400 tabular-nums">{fmt(p.value)} <span className="text-xs text-zinc-500">kg</span></b>
+            </div>
+          )) : <p className="text-sm text-zinc-500">Complete a workout to start tracking your PRs.</p>}
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-semibold">Last session</p>
+            <Timer size={17} className="text-cyan-400" />
+          </div>
+          {last ? <>
+            <p className="text-xl font-black">{last.title}</p>
+            <p className="text-xs text-zinc-400 mt-1">{last.date} · {last.duration || 0} min · {last.intensity || "—"}</p>
+            <div className="grid grid-cols-2 gap-2 mt-4">
+              <div className="bg-zinc-950 rounded-xl p-3"><div className="text-xl font-black text-emerald-400">{last.exercises?.length || 0}</div><div className="text-xs text-zinc-500">Exercises</div></div>
+              <div className="bg-zinc-950 rounded-xl p-3"><div className="text-xl font-black text-amber-400">{last.prs || 0}</div><div className="text-xs text-zinc-500">PRs achieved</div></div>
+            </div>
+            {last.exercises?.length > 0 && <p className="text-xs text-zinc-400 mt-3">{last.exercises.map((e) => e.name).join(" · ")}</p>}
+          </> : <p className="text-sm text-zinc-500">No sessions yet. Pick a template below to get started.</p>}
+        </Card>
+      </div>
+
+      <Card className="!border-amber-400/40 bg-gradient-to-br from-zinc-900 to-amber-950/20">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-amber-400/10 flex items-center justify-center text-2xl">👑</div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs uppercase tracking-wider text-amber-400 font-bold">Current leader</p>
+            {leader ? <button className="font-black text-lg hover:text-amber-300" onClick={() => onProfile(leader.uid)}>{leader.profile?.name}</button> : <p className="font-bold">No champion yet</p>}
+            {leader && <p className="text-xs text-zinc-400">{fmt(leader.score)} points · {leader.total} sessions · {leader.streak} day streak</p>}
+          </div>
+          {leader && <Avatar p={leader.profile} size="w-12 h-12" text="text-2xl" />}
+        </div>
+      </Card>
+
+      <div className="flex items-end justify-between gap-3">
+        <div><p className="text-xs uppercase tracking-wider text-emerald-400 font-bold">Ready when you are</p><h2 className="text-xl font-black mt-1">Today's workouts</h2></div>
+        <button onClick={() => onDeploy()} className="text-xs text-zinc-400 underline">Freestyle workout</button>
+      </div>
+      {templates.length ? <div className="grid sm:grid-cols-2 gap-3">
+        {templates.map((t) => (
+          <Card key={t.id} className="flex flex-col">
+            <div className="flex items-center gap-2 mb-2">
+              <span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || "bg-emerald-400"}`} />
+              <b className="flex-1">{t.name}</b>
+              <span className="text-xs text-zinc-400">{t.split}</span>
+            </div>
+            <p className="text-xs text-zinc-400 mb-4">{t.exercises?.length || 0} exercises · {t.exercises?.reduce((n, e) => n + (+e.sets || 0), 0) || 0} total sets</p>
+            <div className="text-xs text-zinc-500 mb-4">{(t.exercises || []).map((e) => e.name).join(" · ")}</div>
+            <Primary className="w-full mt-auto flex items-center justify-center gap-2" onClick={() => onDeploy(t)}><Play size={16} />Start workout</Primary>
+          </Card>
+        ))}
+      </div> : <Card><p className="text-sm text-zinc-400">You haven't created any templates yet.</p><Primary className="mt-3" onClick={() => onDeploy("templates")}>Create your first template</Primary></Card>}
+    </div>
+  );
+}
+
+
 /* ---------- Templates tab ---------- */
 function TemplatesTab({ uid, templates, onDeploy }) {
   const [edit, setEdit] = useState(null);
@@ -381,7 +478,7 @@ function TemplatesTab({ uid, templates, onDeploy }) {
             <button className="p-2" onClick={() => { const { id, ...r } = t; addDoc(priv(uid), { ...r, name: r.name + " (copy)" }); }}><Copy size={16} /></button>
             <button className="p-2 text-rose-400" onClick={() => deleteDoc(doc(priv(uid), t.id))}><Trash2 size={16} /></button></div></div>
           <p className="text-xs text-zinc-400 my-2">{t.exercises.map((e) => `${e.name} ${e.sets}×${e.reps}`).join(" · ")}</p>
-          <Primary className="w-full" onClick={() => onDeploy()}>Deploy now</Primary></Card>
+          <Primary className="w-full" onClick={() => onDeploy(t)}>Deploy now</Primary></Card>
       ))}
       {edit && <TemplateEditor t={edit} onClose={() => setEdit(null)} onSave={async (t) => { const { id, ...r } = t; id ? await setDoc(doc(priv(uid), id), r) : await addDoc(priv(uid), r); setEdit(null); }} />}
     </div>
@@ -577,7 +674,7 @@ function StatsTab({ me, rows }) {
 }
 
 /* ---------- App shell ---------- */
-const TABS = [["workout", "Workout", Dumbbell], ["templates", "Templates", LayoutList], ["calendar", "Calendar", CalendarDays], ["board", "Ranks", Trophy], ["feed", "Feed", Rss], ["stats", "Stats", BarChart3]];
+const TABS = [["profile", "Profile", UserCircle], ["calendar", "Calendar", CalendarDays], ["board", "Leaderboard", Trophy], ["templates", "Templates", LayoutList]];
 
 export default function SemesterGymPortal() {
   const [user, setUser] = useState(undefined);
@@ -585,8 +682,9 @@ export default function SemesterGymPortal() {
   const [workouts, setWorkouts] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [end, setEnd] = useState(defaultEnd());
-  const [tab, setTab] = useState("workout");
+  const [tab, setTab] = useState("profile");
   const [deployDate, setDeployDate] = useState(null);
+  const [deployTemplate, setDeployTemplate] = useState(null);
   const [account, setAccount] = useState(false);
   const [drawer, setDrawer] = useState(null);
   const [champ, setChamp] = useState(undefined);
@@ -618,24 +716,32 @@ export default function SemesterGymPortal() {
   const profile = profiles[user.uid];
   if (!profile) return <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 max-w-md mx-auto"><h2 className="text-2xl font-black mb-4">Set up your competitor profile</h2><Onboarding uid={user.uid} /></div>;
   const me = rows.find((r) => r.uid === user.uid);
-  const deploy = (d) => { setDeployDate(d || today()); setTab("workout"); };
+  const deploy = (templateOrDate, maybeDate) => {
+    if (templateOrDate === "templates") { setTab("templates"); return; }
+    const isTemplate = templateOrDate && typeof templateOrDate === "object";
+    setDeployTemplate(isTemplate ? templateOrDate : null);
+    setDeployDate(isTemplate ? (maybeDate || today()) : (templateOrDate || today()));
+    setTab("workout");
+  };
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-28 overflow-x-hidden">
       <header className="sticky top-0 z-40 h-14 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 flex items-center px-4 gap-4">
         <img src="/logo.png" alt="" className="h-8 w-auto" /><b className="font-black">Sieben</b>
+        {tab === "workout" && <button onClick={() => setTab("profile")} className="text-xs text-emerald-400 font-semibold">← Dashboard</button>}
         <nav className="hidden md:flex gap-1 ml-6">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-lg text-sm ${tab === k ? "bg-zinc-800 text-emerald-400" : "text-zinc-400"}`}>{l}</button>)}</nav>
         <button className="ml-auto flex items-center gap-2" onClick={() => setAccount(true)}><span className="text-sm text-zinc-300 hidden sm:block">{profile.name}</span><Avatar p={profile} size="w-8 h-8" text="text-base" /></button>
       </header>
       <main className="max-w-3xl mx-auto p-3 sm:p-4">
-        {tab === "workout" && <WorkoutTab uid={user.uid} templates={templates} workouts={workouts} profile={profile} initialDate={deployDate} />}
-        {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} onDeploy={() => deploy()} />}
+        {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
+        {tab === "workout" && <WorkoutTab uid={user.uid} templates={templates} workouts={workouts} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} onTemplateStarted={() => setDeployTemplate(null)} />}
+        {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} onDeploy={deploy} />}
         {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
         {tab === "board" && <LeaderboardTab uid={user.uid} rows={rows} end={end} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "feed" && <FeedTab uid={user.uid} workouts={workouts} profiles={profiles} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "stats" && <StatsTab me={me} rows={rows} />}
       </main>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-zinc-950 border-t border-zinc-800 grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-zinc-950 border-t border-zinc-800 grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
         {TABS.map(([k, l, I]) => <button key={k} onClick={() => setTab(k)} className={`py-3 flex flex-col items-center gap-0.5 text-[10px] ${tab === k ? "text-emerald-400" : "text-zinc-500"}`}><I size={20} />{l}</button>)}
       </nav>
       {account && <AccountModal user={user} profile={profile} onClose={() => setAccount(false)} />}
