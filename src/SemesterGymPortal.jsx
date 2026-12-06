@@ -324,9 +324,10 @@ function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, on
       </div>
       {session.exercises.map((e, ei) => (
         <Card key={ei} className={e.skipped ? "opacity-50" : ""}>
-          <div className="flex flex-wrap items-center gap-2 mb-3"><b className="flex-1 min-w-[8rem]">{e.name}</b>
+          <div className="flex flex-wrap items-center gap-2 mb-1"><b className="flex-1 min-w-[8rem]">{e.name}</b>
             <button onClick={() => setEx(ei, { bw: !e.bw })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.bw ? "Bodyweight ✓" : "BW?"}</button>
             <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button></div>
+          <p className="text-xs text-amber-400 mb-3">PR: {histBest(e.name) > 0 ? `${fmt(histBest(e.name))} kg` : "No PR yet"}</p>
           {!e.skipped && <>
             {e.sets.map((s, si) => (
               <div key={si} className="mb-3 bg-zinc-950/60 rounded-xl p-2">
@@ -370,14 +371,6 @@ function Wrap({ secs, canSave, onClose, onSave }) {
 
 /* ---------- Profile dashboard ---------- */
 function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, onProfile }) {
-  const prs = Object.entries((workouts.filter((w) => w.uid === me.uid).flatMap((w) => w.exercises || [])).reduce((acc, e) => {
-    const best = Math.max(0, ...(e.sets || []).filter((set) => set.done).map((set) => +set.w || 0));
-    if (best > 0) acc[e.name] = Math.max(acc[e.name] || 0, best);
-    return acc;
-  }, {}))
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 4);
   const last = workouts.filter((w) => w.uid === me.uid)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))[0];
   const leader = rows.find((r) => r.uid === crown.uid);
@@ -395,20 +388,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Card>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-semibold">Personal records</p>
-            <Trophy size={17} className="text-amber-400" />
-          </div>
-          {prs.length ? prs.map((p) => (
-            <div key={p.name} className="flex items-center justify-between py-2 border-t border-zinc-800 first:border-0">
-              <span className="text-sm text-zinc-300">{p.name}</span>
-              <b className="text-emerald-400 tabular-nums">{fmt(p.value)} <span className="text-xs text-zinc-500">kg</span></b>
-            </div>
-          )) : <p className="text-sm text-zinc-500">Complete a workout to start tracking your PRs.</p>}
-        </Card>
-
+      <div>
         <Card>
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold">Last session</p>
@@ -417,9 +397,9 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
           {last ? <>
             <p className="text-xl font-black">{last.title}</p>
             <p className="text-xs text-zinc-400 mt-1">{last.date} · {last.duration || 0} min · {last.intensity || "—"}</p>
-            <div className="grid grid-cols-2 gap-2 mt-4">
-              <div className="bg-zinc-950 rounded-xl p-3"><div className="text-xl font-black text-emerald-400">{last.exercises?.length || 0}</div><div className="text-xs text-zinc-500">Exercises</div></div>
-              <div className="bg-zinc-950 rounded-xl p-3"><div className="text-xl font-black text-amber-400">{last.prs || 0}</div><div className="text-xs text-zinc-500">PRs achieved</div></div>
+            <div className="mt-4 bg-zinc-950 rounded-xl p-3">
+              <div className="text-xl font-black text-emerald-400">{last.exercises?.length || 0}</div>
+              <div className="text-xs text-zinc-500">Exercises</div>
             </div>
             {last.exercises?.length > 0 && <p className="text-xs text-zinc-400 mt-3">{last.exercises.map((e) => e.name).join(" · ")}</p>}
           </> : <p className="text-sm text-zinc-500">No sessions yet. Pick a template below to get started.</p>}
