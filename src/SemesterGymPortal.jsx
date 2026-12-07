@@ -8,7 +8,7 @@ import {
   getFirestore, collection, doc, onSnapshot, setDoc, addDoc, deleteDoc, updateDoc,
   query, where, getDocs, runTransaction, arrayUnion, arrayRemove,
 } from "firebase/firestore";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
 import {
   Dumbbell, CalendarDays, Trophy, Rss, BarChart3, LayoutList, Plus, Minus, Check,
   Trash2, Copy, Pencil, X, Flame, Star, Play, LogOut, UserCircle, Timer,
@@ -78,6 +78,23 @@ const APP_STYLES = `
   .workout-particle { position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:2px;background:#86efac;animation:workout-converge 950ms cubic-bezier(.2,.75,.2,1) forwards; }
   .workout-tick path { stroke-dasharray:48;stroke-dashoffset:48;animation:workout-tick .45s .42s ease-out forwards; }
   .workout-crossline { position:absolute;left:0;top:50%;height:2px;background:#86efac;width:0;animation:workout-cross .45s .5s ease-out forwards; }
+
+  .workout-success-screen { animation: success-screen-in .55s cubic-bezier(.16,1,.3,1) both; background-image:radial-gradient(circle at 50% 10%,rgba(220,255,226,.34),transparent 35%),linear-gradient(145deg,#079447,#05652f 72%,#034b25); }
+  @keyframes success-screen-in { from { opacity:0; filter:brightness(.35) saturate(.5); } to { opacity:1; filter:brightness(1) saturate(1); } }
+  @keyframes success-particle { 0% { transform:translate(0,0) scale(1.5) rotate(0); opacity:0; } 12% { opacity:1; } 42% { transform:translate(var(--sx),var(--sy)) scale(1.1) rotate(220deg); opacity:1; } 100% { transform:translate(0,0) scale(.05) rotate(500deg); opacity:0; } }
+  @keyframes success-tick-pop { 0% { transform:scale(.05) rotate(-35deg); opacity:0; } 65% { transform:scale(1.18) rotate(5deg); opacity:1; } 82% { transform:scale(.94); } 100% { transform:scale(1); opacity:1; } }
+  @keyframes success-check-draw { to { stroke-dashoffset:0; } }
+  @keyframes success-rise { from { opacity:0; transform:translateY(28px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+  .workout-success-particle { position:absolute; left:50%; top:50%; width:8px; height:8px; border-radius:2px; background:#effff2; box-shadow:0 0 14px #d9ffe1; animation:success-particle 1.25s cubic-bezier(.2,.75,.2,1) both; }
+  .workout-success-tick { animation:success-tick-pop .7s .18s cubic-bezier(.16,1,.3,1) both; }
+  .workout-success-check { stroke-dasharray:70; stroke-dashoffset:70; animation:success-check-draw .5s .65s ease-out forwards; }
+  .workout-success-heading { opacity:0; animation:success-rise .7s 1.05s cubic-bezier(.16,1,.3,1) forwards; }
+  .workout-success-details { opacity:0; animation:success-rise .65s 1.35s cubic-bezier(.16,1,.3,1) forwards; }
+  .workout-success-exercise { opacity:0; animation:success-rise .5s ease-out forwards; }
+  .workout-success-board { opacity:0; animation:success-rise .7s 1.75s cubic-bezier(.16,1,.3,1) forwards; }
+  .workout-success-button { opacity:0; animation:success-rise .6s 2.1s cubic-bezier(.16,1,.3,1) forwards; }
+  @media (prefers-reduced-motion: reduce) { .workout-success-screen,.workout-success-particle,.workout-success-tick,.workout-success-check,.workout-success-heading,.workout-success-details,.workout-success-exercise,.workout-success-board,.workout-success-button { animation-duration:.01ms!important; animation-delay:0ms!important; } }
+
 `;
 
 /* ---------- Constants & helpers ---------- */
@@ -343,7 +360,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
   return embedded ? <div className="rounded-xl border border-white/10 bg-[#0b140e] p-3">{pickerContent}</div> : <Modal title="Add exercise" onClose={onClose}>{pickerContent}</Modal>;
 }
 
-function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDate, initialTemplate, initialFreestyle = false, initialWorkout, onTemplateStarted, onEditComplete, profile }) {
+function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboardRows = [], initialDate, initialTemplate, initialFreestyle = false, initialWorkout, onTemplateStarted, onEditComplete, profile }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -482,7 +499,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
       const t = templates.find((x) => x.id === session.tplId);
       if (t) await updateDoc(doc(priv(uid), t.id), { exercises: session.exercises.filter((e) => !e.skipped).map((e) => ({ name: e.name, bw: e.bw, sets: e.sets.length, reps: +e.sets[0]?.r || 8, weight: +e.sets[0]?.w || 0 })) });
     }
-    setCelebration(completedSummary);
+    setCelebration({ ...completedSummary, uid, leaderboardRows });
     setSession(null); setWrap(false); setEditingId(null); onEditComplete?.();
     return true;
   };
@@ -495,7 +512,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
       <div><div className="flex items-end justify-between mb-3"><div><p className="app-kicker">Quick start</p><h2 className="text-lg font-bold mt-1">Your routines</h2></div><span className="app-muted text-xs">{templates.length}</span></div>
         {templates.length === 0 ? <Card><p className="text-sm app-muted">No routines yet. Add a starter pack in Templates to get one-tap workouts.</p></Card> : <div className="grid sm:grid-cols-2 gap-3">{templates.map((t) => <Card key={t.id} className="flex flex-col"><div className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || 'bg-emerald-400'}`} /><span className="text-[10px] app-muted uppercase tracking-wider font-bold">{t.split}</span></div><b className="text-lg mt-2">{t.name}</b><p className="app-muted text-xs mt-1 mb-4">{t.exercises.length} exercises · {t.exercises.reduce((n,e)=>n+(+e.sets||0),0)} sets</p><Primary className="w-full mt-auto flex items-center justify-center gap-2" onClick={() => start(t)}><Play size={15}/> Start workout</Primary></Card>)}</div>}
       </div>
-      {celebration && <WorkoutCelebration summary={celebration} onClose={() => setCelebration(null)} />}
+      {celebration && <WorkoutCelebration summary={celebration} leaderboardRows={leaderboardRows} onClose={() => setCelebration(null)} />}
     </div>
   );
 
@@ -543,40 +560,63 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
       <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
       {exercisePicker && <ExercisePicker uid={uid} customExercises={customExercises} onClose={() => setExercisePicker(false)} onAdd={(name, bw) => { addEx(name, bw); setExercisePicker(false); }} />}
       {wrap && <Wrap secs={elapsed} startedAt={session.startedAt} editing={!!editingId} savedEndedAt={session.endedAt} canSave={!!session.tplId} onClose={() => { if (!editingId) setSession((s) => ({ ...s, endedAt: null })); setWrap(false); }} onLogStart={playCompletionSound} onSave={finish} />}
-      {celebration && <WorkoutCelebration summary={celebration} onClose={() => setCelebration(null)} />}
+      {celebration && <WorkoutCelebration summary={celebration} leaderboardRows={leaderboardRows} onClose={() => setCelebration(null)} />}
     </div>
   );
 }
-function WorkoutCelebration({ summary, onClose }) {
-  const particles = Array.from({ length: 28 }, (_, i) => {
-    const angle = (Math.PI * 2 * i) / 28;
-    const distance = 110 + (i % 4) * 25;
-    return { i, sx: `${Math.cos(angle) * distance}px`, sy: `${Math.sin(angle) * distance}px`, delay: `${(i % 7) * 24}ms` };
+function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
+  const particles = Array.from({ length: 44 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 44;
+    const distance = 130 + (i % 5) * 28;
+    return { i, sx: `${Math.cos(angle) * distance}px`, sy: `${Math.sin(angle) * distance}px`, delay: `${(i % 11) * 22}ms` };
   });
+  const board = [...leaderboardRows].sort((a, b) => b.score - a.score);
+  const myRow = board.find((r) => r.uid === summary.uid);
   return (
-    <div className="fixed inset-0 z-[80] bg-[#030805]/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-md text-center py-8">
-        <div className="relative mx-auto w-48 h-40 flex items-center justify-center mb-4">
-          {particles.map((p) => <span key={p.i} className="workout-particle" style={{ "--sx": p.sx, "--sy": p.sy, animationDelay: p.delay }} />)}
-          <div className="relative z-10 w-20 h-20 rounded-full bg-[#102b19] border border-emerald-400/60 shadow-[0_0_55px_rgba(74,222,128,.24)] flex items-center justify-center" style={{ animation: "workout-pop .55s .2s both" }}>
-            <svg className="workout-tick w-12 h-12" viewBox="0 0 48 48" fill="none"><path d="M9 25L19 35L40 12" stroke="#86efac" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#07843f] text-[#061b0e] workout-success-screen">
+      <div className="min-h-full w-full flex flex-col items-center justify-start px-4 py-8 sm:py-12">
+        <div className="relative mx-auto w-56 h-48 flex items-center justify-center shrink-0">
+          {particles.map((p) => <span key={p.i} className="workout-success-particle" style={{ "--sx": p.sx, "--sy": p.sy, animationDelay: p.delay }} />)}
+          <div className="relative z-10 w-28 h-28 rounded-full bg-[#eaffef] shadow-[0_0_0_14px_rgba(234,255,239,.13),0_0_90px_rgba(234,255,239,.7)] flex items-center justify-center workout-success-tick">
+            <svg viewBox="0 0 64 64" className="w-16 h-16" fill="none"><path d="M12 33L26 47L53 17" stroke="#07843f" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" className="workout-success-check" /></svg>
           </div>
         </div>
-        <p className="app-kicker mb-2">Session saved</p>
-        <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[#86efac]">WORKOUT COMPLETE</h2>
-        <p className="text-sm app-muted mt-2 mb-6">You showed up. That's what counts.</p>
-        <div className="text-left rounded-2xl border border-emerald-400/20 bg-[#0c160f] p-4 mb-5">
-          <p className="text-[10px] uppercase tracking-[.2em] app-muted font-bold mb-3">Workouts done</p>
-          <div className="flex items-center gap-2 mb-3"><span className="w-2 h-2 rounded-full bg-emerald-400"/><h3 className="font-bold text-lg">{summary.title}</h3></div>
-          <div className="space-y-3">
-            {summary.exercises.map((e, i) => <div key={`${e.name}-${i}`} className="border-t border-white/[.07] pt-3">
-              <div className="relative inline-block font-semibold text-sm text-zinc-200">{e.name}<span className="workout-crossline" /></div>
-              <div className="mt-1.5 space-y-1">{e.sets.map((st, j) => <p key={j} className="text-xs app-muted">Set {j + 1} · {st.reps} reps · {st.weight} kg</p>)}</div>
-            </div>)}
-            {!summary.exercises.length && <p className="text-sm app-muted">No completed sets were logged.</p>}
+        <div className="text-center workout-success-heading">
+          <p className="text-xs font-black tracking-[.32em] uppercase text-white/75">Session saved successfully</p>
+          <h2 className="text-4xl sm:text-6xl font-black tracking-[-.06em] text-white mt-2">WORKOUT COMPLETE</h2>
+          <p className="text-sm text-white/75 mt-2">You showed up. You put in the work.</p>
+        </div>
+        <div className="w-full max-w-xl mt-8 rounded-3xl bg-[#071b0e] text-white border border-white/15 shadow-2xl p-4 sm:p-6 workout-success-details">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
+            <div><p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black">Workout name</p><h3 className="text-xl font-black mt-1">{summary.title}</h3></div>
+            <span className="rounded-full bg-emerald-300/15 text-emerald-200 px-3 py-1 text-xs font-bold">✓ Saved</span>
+          </div>
+          <p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black mb-3">Exercises completed</p>
+          <div className="space-y-2">
+            {summary.exercises.map((e, i) => {
+              const reps = [...new Set(e.sets.map((st) => st.reps))].join(", ");
+              return <div key={`${e.name}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center rounded-xl bg-white/[.055] px-3 py-3 text-xs sm:text-sm workout-success-exercise" style={{ animationDelay: `${1.55 + i * .12}s` }}>
+                <span className="font-bold line-through decoration-emerald-300 decoration-2 text-white/65">{e.name}</span>
+                <span className="text-emerald-100 whitespace-nowrap">reps: {reps || 0}</span>
+                <span className="text-emerald-300 font-bold whitespace-nowrap">sets: {e.sets.length}</span>
+              </div>;
+            })}
+            {!summary.exercises.length && <p className="text-sm text-white/60">No completed sets were logged.</p>}
           </div>
         </div>
-        <Primary className="w-full" onClick={onClose}><Check size={16} className="inline mr-2"/>Back to dashboard</Primary>
+        <div className="w-full max-w-3xl mt-5 rounded-3xl bg-[#071b0e] text-white border border-white/15 shadow-2xl p-4 sm:p-6 workout-success-board">
+          <div className="flex items-end justify-between gap-3 mb-4"><div><p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black">Live leaderboard</p><h3 className="text-xl sm:text-2xl font-black mt-1">Your points, your climb.</h3></div><div className="text-right"><div className="text-2xl font-black text-emerald-300">{fmt(myRow?.score || 0)}</div><p className="text-[10px] text-white/50">your current points</p></div></div>
+          {board.length ? <div className="h-64 sm:h-80 w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={board} margin={{ top: 12, right: 8, left: -18, bottom: 8 }}>
+            <XAxis dataKey="profile.name" tick={{ fill: "#c4d9ca", fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={48} />
+            <YAxis tick={{ fill: "#9bb4a2", fontSize: 10 }} />
+            <Tooltip contentStyle={{ background: "#102b19", border: "1px solid #28613a", borderRadius: 12, color: "#fff" }} formatter={(v) => [`${fmt(v)} pts`, "Score"]} labelFormatter={(label) => label} />
+            <Bar dataKey="score" radius={[7, 7, 0, 0]} animationDuration={1800} animationEasing="ease-out">
+              {board.map((r) => <Cell key={r.uid} fill={r.uid === summary.uid ? "#86efac" : "#287a48"} stroke={r.uid === summary.uid ? "#eaffef" : "none"} strokeWidth={2} />)}
+            </Bar>
+          </BarChart></ResponsiveContainer></div> : <p className="text-sm text-white/55">Leaderboard scores will appear here once profiles are available.</p>}
+          <p className="text-[11px] text-white/45 mt-2">The chart refreshes automatically as the leaderboard receives your saved workout.</p>
+        </div>
+        <button className="mt-6 rounded-xl bg-[#eaffef] text-[#075b2c] font-black px-7 py-3 shadow-lg hover:scale-[1.03] transition workout-success-button" onClick={onClose}>BACK TO DASHBOARD</button>
       </div>
     </div>
   );
@@ -773,7 +813,8 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
 }
 
 /* ---------- Calendar tab ---------- */
-function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onProfile, onEdit }) {
+function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onProfile, onEdit, onDelete }) {
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [m, setM] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
   const [scope, setScope] = useState("me"), [sel, setSel] = useState(today());
   const ym = iso(m).slice(0, 7);
@@ -814,7 +855,7 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
         {workouts.filter((w) => w.date === sel).map((w) => (
           <div key={w.id} className="border-t border-zinc-800 py-2 text-sm"><button className="flex items-center gap-2" onClick={() => onProfile(w.uid)}><Avatar p={profiles[w.uid]} size="w-6 h-6" text="text-xs" /><b>{profiles[w.uid]?.name}</b></button>
             <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.duration}min{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''} · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
-              {w.uid === uid && <button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-semibold"><Pencil size={12} /> Edit</button>}</div>
+              {w.uid === uid && <><button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-semibold"><Pencil size={12} /> Edit</button>{deleteTarget === w.id ? <><button onClick={async () => { await onDelete(w); setDeleteTarget(null); }} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold"><Trash2 size={12} /> Confirm</button><button onClick={() => setDeleteTarget(null)} className="text-xs text-zinc-400 px-1">Cancel</button></> : <button onClick={() => setDeleteTarget(w.id)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 font-semibold"><Trash2 size={12} /> Delete</button>}</>}</div>
             <div className="text-xs text-zinc-400">{w.exercises.map((e) => e.name).join(", ")}</div>{w.note && <div className="text-xs italic text-zinc-500">"{w.note}"</div>}</div>
         ))}
         {!workouts.some((w) => w.date === sel) && <p className="text-sm text-zinc-500">No workouts logged this day.</p>}
@@ -1026,9 +1067,9 @@ export default function SemesterGymPortal() {
       </header>
       <main className="app-main mx-auto">
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
-        {tab === "activeWorkout" && <WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => setEditWorkout(null)} />}
+        {tab === "activeWorkout" && <WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => setEditWorkout(null)} />}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} customExercises={customExercises} onDeploy={deploy} />}
-        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onEdit={(w) => { setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
+        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onEdit={(w) => { setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
         {tab === "board" && <LeaderboardTab uid={user.uid} rows={rows} end={end} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "feed" && <FeedTab uid={user.uid} workouts={workouts} profiles={profiles} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "stats" && <StatsTab me={me} rows={rows} />}
