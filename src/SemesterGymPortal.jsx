@@ -42,28 +42,32 @@ const APP_STYLES = `
   .app-main { max-width:1120px!important; padding:26px 22px 42px!important; }
   .app-card { background:#111a13!important; border:1px solid rgba(136,170,143,.13)!important; border-radius:16px!important; box-shadow:none; }
   .app-card:hover { border-color:rgba(93,184,119,.28)!important; }
-  .app-primary { background:#a8e6b7!important; color:#102016!important; border-radius:12px!important; box-shadow:0 4px 14px rgba(95,190,122,.12); }
-  .app-primary:hover { background:#c1f0ca!important; }
+  .app-primary { background:#101810!important; color:#86efac!important; border:1px solid rgba(74,222,128,.34)!important; border-radius:12px!important; box-shadow:none; }
+  .app-primary:hover { background:#17251a!important; border-color:rgba(74,222,128,.6)!important; }
   .app-secondary { background:#1b2a20!important; color:#dce9df!important; border:1px solid rgba(140,174,147,.14); border-radius:12px!important; }
   .app-input { background:#0c160f!important; border:1px solid rgba(140,174,147,.20)!important; border-radius:11px!important; color:#eff7f0!important; }
   .app-input:focus { border-color:#82ce96!important; box-shadow:0 0 0 3px rgba(130,206,150,.10); }
   .app-nav { background:rgba(8,15,10,.94)!important; border-color:rgba(133,164,140,.16)!important; backdrop-filter:blur(18px); }
-  .app-tab-active { color:#a8e6b7!important; background:rgba(115,195,137,.10)!important; }
+  .app-tab-active { color:#86efac!important; background:rgba(74,222,128,.08)!important; }
   .app-muted { color:#91a497; }
-  .app-kicker { color:#a8e6b7; font-size:10px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+  .app-kicker { color:#86efac; font-size:10px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
   .app-title { color:#f1f7f2; letter-spacing:-.045em; }
   .app-stat { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; padding:15px; min-width:0; }
   .app-stat-value { font-size:clamp(22px,3vw,30px); line-height:1; font-weight:900; letter-spacing:-.05em; color:#eaf5ec; }
   .app-divider { border-color:rgba(136,170,143,.13); }
   .app-exercise { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; overflow:hidden; }
-  .app-set-head { display:grid; grid-template-columns:42px minmax(58px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; color:#84988a; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:0 8px 8px; }
-  .app-set-row { display:grid; grid-template-columns:42px minmax(58px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; padding:7px 8px; border-top:1px solid rgba(136,170,143,.10); }
+  .app-set-head { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; color:#84988a; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:0 8px 8px; }
+  .app-set-row { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; padding:7px 8px; border-top:1px solid rgba(136,170,143,.10); }
   .app-set-number { width:28px;height:28px;border-radius:9px;background:#1b2b20;color:#a9c4ae;display:grid;place-items:center;font-size:11px;font-weight:800; }
   .app-stepper { min-width:0; }
   .app-stepper input { width:100%; min-width:0; text-align:center; background:#09120c; border:1px solid rgba(136,170,143,.16); border-radius:9px; padding:9px 3px; color:#f1f7f2; font-weight:700; font-size:14px; }
-  .app-done { background:#a8e6b7!important;color:#102016!important; }
+  .app-done { background:#12351f!important;color:#86efac!important;border:1px solid rgba(74,222,128,.35)!important; }
   .app-mobile-nav { box-shadow:0 -10px 30px rgba(0,0,0,.2); }
-  @media(max-width:640px){ .app-main{padding:18px 13px 30px!important;} .app-set-head,.app-set-row{grid-template-columns:32px minmax(54px,1fr) minmax(54px,1fr) 68px;gap:6px;padding-left:5px;padding-right:5px;} .app-set-number{width:25px;height:25px;} }
+  @media(max-width:640px){ .app-main{padding:18px 13px 30px!important;} .app-set-head,.app-set-row{grid-template-columns:32px minmax(68px,1fr) minmax(54px,1fr) 68px;gap:6px;padding-left:5px;padding-right:5px;} .app-set-number{width:25px;height:25px;} }
+  .app-weight-control { display:flex; align-items:center; gap:2px; min-width:0; }
+  .app-weight-control input { flex:1; width:1%; min-width:0; padding-left:1px; padding-right:1px; }
+  .app-weight-control button { width:20px; height:34px; flex:0 0 20px; display:grid; place-items:center; border-radius:7px; background:#101810; color:#86efac; border:1px solid rgba(74,222,128,.24); }
+  .app-weight-control button:hover { background:#17321f; }
 `;
 
 /* ---------- Constants & helpers ---------- */
@@ -127,6 +131,7 @@ const addDays = (s, n) => { const d = new Date(s + "T00:00:00"); d.setDate(d.get
 const e1rm = (w, r, bw) => { const e = bw ? 70 + (+w || 0) : +w || 0; return r <= 1 ? e : e * (1 + r / 30); };
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : "0");
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const clockTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
 const defaultEnd = () => { const n = new Date(); let y = n.getFullYear(); if (iso(n) > `${y}-05-10`) y++; return `${y}-05-10`; };
 
 function liftPeaks(workouts, baselines = {}) {
@@ -288,6 +293,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
   const [session, setSession] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [elapsed, setElapsed] = useState(0);
+  const [clockNow, setClockNow] = useState(Date.now());
   const [rest, setRest] = useState({ preset: 90, left: 0 });
   const [wrap, setWrap] = useState(false);
   const [exercisePicker, setExercisePicker] = useState(false);
@@ -299,18 +305,21 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
   const [savingCustom, setSavingCustom] = useState(false);
   useEffect(() => { if (initialDate) setDate(initialDate); }, [initialDate]);
   useEffect(() => {
-    if (!session) return;
-    const t = setInterval(() => { setElapsed((e) => e + 1); setRest((r) => (r.left > 0 ? { ...r, left: r.left - 1 } : r)); }, 1000);
+    if (!session || editingId || !session.startedAt || session.endedAt) return;
+    const t = setInterval(() => { setClockNow(Date.now()); setElapsed(Math.max(0, Math.floor((Date.now() - session.startedAt) / 1000))); setRest((r) => (r.left > 0 ? { ...r, left: r.left - 1 } : r)); }, 1000);
     return () => clearInterval(t);
-  }, [!!session]);
+  }, [!!session, editingId, session?.startedAt, session?.endedAt]);
 
   const history = useMemo(() => workouts.filter((w) => w.uid === uid), [workouts, uid]);
   const histBest = (name) => Math.max(0, ...history.flatMap((w) => (w.exercises || []).filter((e) => e.name === name).flatMap((e) => (e.sets || []).filter((set) => set.done).map((set) => +set.w || 0))));
 
   const start = (t) => {
     setEditingId(null);
+    const startedAt = Date.now();
     setElapsed(0);
+    setClockNow(startedAt);
     setSession({
+      startedAt, endedAt: null,
       tplId: t?.id || null, title: t?.name || "Freestyle Session", split: t?.split || "Freestyle", date,
       exercises: (t?.exercises || []).map((e) => ({ name: e.name, bw: !!e.bw, skipped: false,
         sets: Array.from({ length: e.sets }, () => ({ w: e.weight, r: e.reps, done: false, pr: false })) })),
@@ -320,8 +329,11 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
     if (!initialWorkout) return;
     setEditingId(initialWorkout.id);
     setDate(initialWorkout.date);
-    setElapsed(0);
+    const savedSeconds = Math.max(0, +(initialWorkout.durationSeconds || ((initialWorkout.duration || 0) * 60)));
+    setElapsed(savedSeconds);
+    setClockNow(Date.now());
     setSession({
+      startedAt: initialWorkout.startedAt || null, endedAt: initialWorkout.endedAt || null, durationSeconds: savedSeconds,
       tplId: null, title: initialWorkout.title || "Workout", split: initialWorkout.split || "Freestyle", date: initialWorkout.date,
       intensity: initialWorkout.intensity || "Moderate", note: initialWorkout.note || "", duration: initialWorkout.duration || 0,
       exercises: (initialWorkout.exercises || []).map((e) => ({ ...e, skipped: false,
@@ -389,7 +401,11 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }));
     const prs = exercises.filter((e) => e.sets.some((s) => s.pr)).length;
     const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (+s.w || 0) * (+s.r || 0), 0), 0);
-    const workoutData = { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, exercises, prs, volume };
+    const endedAt = editingId ? (session.endedAt || null) : (session.endedAt || Date.now());
+    const startedAt = session.startedAt || (editingId ? null : endedAt);
+    const durationSeconds = editingId ? Math.max(0, +(session.durationSeconds || ((session.duration || 0) * 60))) : Math.max(0, Math.floor((endedAt - startedAt) / 1000));
+    const duration = editingId ? Math.round(durationSeconds / 60) : Math.round(durationSeconds / 60);
+    const workoutData = { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, durationSeconds, startedAt, endedAt, startClock: clockTime(startedAt), endClock: clockTime(endedAt), exercises, prs, volume };
     if (editingId) {
       // Editing updates the existing document in place, preserving its ID,
       // reactions and original creation timestamp.
@@ -427,7 +443,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
   if (!session) return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <div className="flex items-end justify-between"><div><p className="app-kicker">{new Date(date + "T00:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</p><h1 className="app-title text-2xl font-bold mt-1">Ready to train?</h1></div><button className="text-xs app-muted underline" onClick={() => setDate(today())}>Today</button></div>
-      <button onClick={() => start(null)} className="w-full rounded-2xl bg-[#a8e6b7] hover:bg-[#c1f0ca] p-5 text-left text-[#102016] flex items-center justify-between transition"><span><b className="block text-lg font-bold">Start workout</b><span className="text-sm opacity-70">Start with a blank session</span></span><span className="w-11 h-11 rounded-full bg-black/10 grid place-items-center"><Play size={20}/></span></button>
+      <button onClick={() => start(null)} className="w-full rounded-2xl bg-[#101810] hover:bg-[#17251a] p-5 text-left text-[#86efac] border border-[#28613a] flex items-center justify-between transition"><span><b className="block text-lg font-bold">Start workout</b><span className="text-sm opacity-70">Start with a blank session</span></span><span className="w-11 h-11 rounded-full bg-black/10 grid place-items-center"><Play size={20}/></span></button>
       <div className="flex items-center gap-3"><span className="text-xs app-muted">Workout date</span><Input type="date" className="max-w-[170px]" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       <div><div className="flex items-end justify-between mb-3"><div><p className="app-kicker">Quick start</p><h2 className="text-lg font-bold mt-1">Your routines</h2></div><span className="app-muted text-xs">{templates.length}</span></div>
         {templates.length === 0 ? <Card><p className="text-sm app-muted">No routines yet. Add a starter pack in Templates to get one-tap workouts.</p></Card> : <div className="grid sm:grid-cols-2 gap-3">{templates.map((t) => <Card key={t.id} className="flex flex-col"><div className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || 'bg-emerald-400'}`} /><span className="text-[10px] app-muted uppercase tracking-wider font-bold">{t.split}</span></div><b className="text-lg mt-2">{t.name}</b><p className="app-muted text-xs mt-1 mb-4">{t.exercises.length} exercises · {t.exercises.reduce((n,e)=>n+(+e.sets||0),0)} sets</p><Primary className="w-full mt-auto flex items-center justify-center gap-2" onClick={() => start(t)}><Play size={15}/> Start workout</Primary></Card>)}</div>}
@@ -441,7 +457,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
         {editingId && <div className="text-xs font-bold text-amber-400">Editing previous workout · {session.date}</div>}
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0"><p className="app-kicker">{editingId ? "Editing session" : "Live workout"}</p><Input className="w-full font-bold mt-1" value={session.title} onChange={(e) => setSession({ ...session, title: e.target.value })} /></div>
-          <span className="font-mono text-emerald-400">{mmss(elapsed)}</span>
+          <div className="text-right"><span className="block font-mono text-[#86efac]">{mmss(elapsed)}</span><span className="block text-[10px] text-zinc-500">Started {clockTime(session.startedAt)} · Now {clockTime(clockNow)}</span></div>
         </div>
         <div className="flex items-center gap-3 text-xs text-zinc-400">
           <span>{doneSets}/{totalSets} sets</span>
@@ -466,9 +482,9 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
             {e.sets.map((s, si) => (
               <div key={si} className="app-set-row">
                 <span className="app-set-number">{si + 1}</span>
-                <div className="app-stepper"><input aria-label={`Set ${si+1} weight`} type="number" inputMode="decimal" step="0.5" value={s.w} onChange={(ev)=>upd(ei,si,{w:+ev.target.value})}/></div>
+                <div className="app-stepper app-weight-control"><button aria-label="Decrease weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.max(0, Math.round(((+s.w || 0) - 0.5) * 10) / 10) })}><Minus size={11}/></button><input aria-label={`Set ${si+1} weight`} type="number" inputMode="decimal" step="0.5" value={s.w} onChange={(ev)=>upd(ei,si,{w:+ev.target.value})}/><button aria-label="Increase weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.round(((+s.w || 0) + 0.5) * 10) / 10 })}><Plus size={11}/></button></div>
                 <div className="app-stepper"><input aria-label={`Set ${si+1} reps`} type="number" inputMode="numeric" value={s.r} onChange={(ev)=>upd(ei,si,{r:+ev.target.value})}/></div>
-                <button onClick={() => upd(ei, si, { done: !s.done })} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done" : "bg-[#1b2a20] text-zinc-300"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
+                <button onClick={() => upd(ei, si, { done: !s.done })} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done" : "bg-[#101810] text-[#86efac] border border-[#245b37]"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
                 {s.pr && <span className="col-span-4 text-[10px] text-amber-300 font-bold pl-1">★ NEW PERSONAL RECORD</span>}
               </div>
             ))}
@@ -476,11 +492,11 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
         </div>
       ); })}
       <button onClick={() => setExercisePicker(true)} className="w-full rounded-xl border border-dashed border-emerald-300/30 bg-emerald-300/[0.04] p-4 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/[0.08]"><Plus size={17}/> Add exercise</button>
-      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => setWrap(true)}>Finish workout</Primary></div>
+      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
       {exercisePicker && <Modal title="Add exercise" onClose={() => setExercisePicker(false)}>
         <div className="space-y-4">
           <Input autoFocus className="w-full" placeholder="Search exercises…" value={exerciseSearch} onChange={(e) => setExerciseSearch(e.target.value)} />
-          <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setExerciseCategory(cat)} className={`rounded-lg py-2.5 text-sm font-semibold ${exerciseCategory === cat ? "bg-[#a8e6b7] text-[#102016]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
+          <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setExerciseCategory(cat)} className={`rounded-lg py-2.5 text-sm font-semibold ${exerciseCategory === cat ? "bg-[#12351f] text-[#86efac] border border-[#28613a]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
           <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06] rounded-xl border border-white/[0.07]">
             {filteredExercises.map((name) => <button key={name} onClick={() => addEx(name, BW_LIFTS.includes(name) || customExercises.find((e) => e.name === name)?.bw)} className="w-full text-left px-3 py-3 text-sm flex items-center justify-between hover:bg-white/[0.05]"><span>{name}</span><Plus size={15} className="text-emerald-300"/></button>)}
             {!filteredExercises.length && <p className="p-4 text-sm app-muted">No matching exercises in {exerciseCategory}.</p>}
@@ -488,26 +504,28 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
           <div className="border-t border-white/10 pt-4 space-y-3">
             <div><p className="font-semibold text-sm">Create custom exercise</p><p className="text-xs app-muted mt-1">Saved to your account and available next time.</p></div>
             <Input className="w-full" placeholder="Exercise name" value={customName} onChange={(e) => setCustomName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveCustomExercise(); }} />
-            <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setCustomCategory(cat)} className={`rounded-lg py-2 text-xs font-semibold ${customCategory === cat ? "bg-[#a8e6b7] text-[#102016]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
+            <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setCustomCategory(cat)} className={`rounded-lg py-2 text-xs font-semibold ${customCategory === cat ? "bg-[#12351f] text-[#86efac] border border-[#28613a]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
             <label className="flex items-center gap-2 text-xs text-zinc-300"><input type="checkbox" checked={customBw} onChange={(e) => setCustomBw(e.target.checked)} className="accent-emerald-300"/> Bodyweight exercise</label>
             <Primary className="w-full" disabled={!customName.trim() || savingCustom} onClick={saveCustomExercise}>{savingCustom ? "Saving…" : "Save & add exercise"}</Primary>
           </div>
         </div>
       </Modal>}
-      {wrap && <Wrap secs={elapsed} canSave={!!session.tplId} onClose={() => setWrap(false)} onSave={finish} />}
+      {wrap && <Wrap secs={elapsed} startedAt={session.startedAt} editing={!!editingId} savedEndedAt={session.endedAt} canSave={!!session.tplId} onClose={() => { if (!editingId) setSession((s) => ({ ...s, endedAt: null })); setWrap(false); }} onSave={finish} />}
     </div>
   );
 }
-function Wrap({ secs, canSave, onClose, onSave }) {
-  const [dur, setDur] = useState(secs >= 60 ? Math.round(secs / 60) : 45), [intensity, setI] = useState("Moderate"), [note, setNote] = useState(""), [saveTpl, setSaveTpl] = useState(true);
+function Wrap({ secs, startedAt, editing, savedEndedAt, canSave, onClose, onSave }) {
+  const [intensity, setI] = useState("Moderate"), [note, setNote] = useState(""), [saveTpl, setSaveTpl] = useState(true);
+  const endedAt = savedEndedAt || (editing ? null : Date.now());
+  const durationSeconds = editing ? secs : Math.max(0, Math.floor((endedAt - (startedAt || endedAt)) / 1000));
   return (
     <Modal title="Wrap up" onClose={onClose}>
       <div className="space-y-4">
-        <div><label className="text-sm text-zinc-400">Duration (min)</label><Input className="w-full" type="number" value={dur} onChange={(e) => setDur(+e.target.value)} /></div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{INTENSITY.map((i) => <button key={i} onClick={() => setI(i)} className={`py-2 rounded-lg text-xs ${intensity === i ? "bg-emerald-400 text-zinc-950 font-bold" : "bg-zinc-800"}`}>{i}</button>)}</div>
+        <div className="rounded-xl border border-white/10 bg-[#0b140e] p-3 space-y-2"><div className="flex justify-between text-sm"><span className="text-zinc-400">Started</span><b className="text-[#86efac]">{clockTime(startedAt)}</b></div><div className="flex justify-between text-sm"><span className="text-zinc-400">Ended</span><b className="text-[#86efac]">{editing ? clockTime(savedEndedAt) : clockTime(endedAt)}</b></div><div className="flex justify-between text-sm border-t border-white/10 pt-2"><span className="text-zinc-400">Workout duration</span><b className="font-mono text-[#86efac]">{mmss(durationSeconds)}</b></div></div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{INTENSITY.map((i) => <button key={i} onClick={() => setI(i)} className={`py-2 rounded-lg text-xs ${intensity === i ? "bg-[#101810] text-[#86efac] border border-[#28613a] font-bold" : "bg-zinc-800"}`}>{i}</button>)}</div>
         <Input className="w-full" placeholder="Note for the feed (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         {canSave && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveTpl} onChange={(e) => setSaveTpl(e.target.checked)} className="accent-emerald-400" />Save changes back to template</label>}
-        <Primary className="w-full" onClick={() => onSave({ intensity, note, duration: dur, saveTpl: canSave && saveTpl })}>Log workout</Primary>
+        <Primary className="w-full" onClick={() => onSave({ intensity, note, saveTpl: canSave && saveTpl })}>Log workout</Primary>
       </div>
     </Modal>
   );
@@ -537,7 +555,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
   const sessionRow = (w) => (
     <div key={w.id} className="app-card px-4 py-3 flex items-center gap-3">
       <div className="w-9 h-9 rounded-xl bg-emerald-300/10 grid place-items-center text-emerald-200"><Dumbbell size={17}/></div>
-      <div className="min-w-0 flex-1"><b className="block truncate text-sm">{w.title || 'Workout'}</b><p className="app-muted text-xs mt-1">{new Date(w.date + 'T00:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · {w.exercises?.length || 0} exercises · {w.duration || 0} min</p></div>
+      <div className="min-w-0 flex-1"><b className="block truncate text-sm">{w.title || 'Workout'}</b><p className="app-muted text-xs mt-1">{new Date(w.date + 'T00:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · {w.exercises?.length || 0} exercises · {w.duration || 0} min{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''}</p></div>
       <span className="text-xs text-emerald-200 font-semibold whitespace-nowrap">{fmt(w.volume || 0)} kg</span>
     </div>
   );
@@ -545,7 +563,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
     <div className="max-w-3xl mx-auto space-y-6">
       <header className="pt-2 space-y-2">
         <p className="text-sm app-muted">{displayDate}</p>
-        <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-emerald-100">“{quote}”</p>
+        <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#86efac]">“{quote}”</p>
       </header>
 
       <section className="app-card p-4 sm:p-5">
@@ -584,7 +602,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
       {last && <section className="space-y-3">
         <div><p className="app-kicker">Last workout</p><h2 className="text-lg font-extrabold mt-1">{last.title || 'Workout'}</h2></div>
         <Card>
-          <div className="flex items-center justify-between gap-3"><p className="text-sm app-muted">{new Date(last.date + 'T00:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short',year:'numeric'})}</p><span className="text-xs text-emerald-200 font-semibold">{last.duration || 0} min</span></div>
+          <div className="flex items-center justify-between gap-3"><p className="text-sm app-muted">{new Date(last.date + 'T00:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short',year:'numeric'})}</p><span className="text-xs text-[#86efac] font-semibold">{last.duration || 0} min</span></div>{last.startClock && last.endClock && <p className="text-xs text-zinc-500 mt-1">{last.startClock} – {last.endClock}</p>}
           <div className="grid grid-cols-3 gap-2 mt-4">
             <div><b className="text-xl">{last.exercises?.length || 0}</b><p className="text-[10px] app-muted">Exercises</p></div>
             <div><b className="text-xl">{(last.exercises || []).reduce((n,e)=>n+(e.sets || []).length,0)}</b><p className="text-[10px] app-muted">Sets</p></div>
@@ -685,7 +703,7 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
         <b className="flex-1 text-center">{m.toLocaleString("default", { month: "long", year: "numeric" })}</b>
         <Ghost onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))}>›</Ghost>
         <Ghost onClick={() => { const t = new Date(); setM(new Date(t.getFullYear(), t.getMonth(), 1)); setSel(today()); }}>Today</Ghost></div>
-      <div className="flex gap-2">{[["me", "My workouts"], ["squad", "Squad view"]].map(([k, l]) => <button key={k} onClick={() => setScope(k)} className={`flex-1 py-2 rounded-lg text-sm ${scope === k ? "bg-emerald-400 text-zinc-950 font-bold" : "bg-zinc-800"}`}>{l}</button>)}</div>
+      <div className="flex gap-2">{[["me", "My workouts"], ["squad", "Squad view"]].map(([k, l]) => <button key={k} onClick={() => setScope(k)} className={`flex-1 py-2 rounded-lg text-sm ${scope === k ? "bg-[#101810] text-[#86efac] border border-[#28613a] font-bold" : "bg-zinc-800"}`}>{l}</button>)}</div>
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-zinc-500">{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <div key={i}>{d}</div>)}
         {cells.map((d, i) => {
           if (!d) return <div key={i} />;
@@ -703,7 +721,7 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
         <div className="flex items-center mb-3"><b>{sel}</b><Primary className="ml-auto !py-1.5" onClick={() => onDeploy(sel)}>Quick-deploy for this date</Primary></div>
         {workouts.filter((w) => w.date === sel).map((w) => (
           <div key={w.id} className="border-t border-zinc-800 py-2 text-sm"><button className="flex items-center gap-2" onClick={() => onProfile(w.uid)}><Avatar p={profiles[w.uid]} size="w-6 h-6" text="text-xs" /><b>{profiles[w.uid]?.name}</b></button>
-            <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.duration}min · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
+            <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.duration}min{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''} · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
               {w.uid === uid && <button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-semibold"><Pencil size={12} /> Edit</button>}</div>
             <div className="text-xs text-zinc-400">{w.exercises.map((e) => e.name).join(", ")}</div>{w.note && <div className="text-xs italic text-zinc-500">"{w.note}"</div>}</div>
         ))}
@@ -754,7 +772,7 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
           {iAmKing && <p className="text-[11px] text-zinc-500 mt-1">Your title resets if someone takes #1.</p>}
         </Card>
       )}
-      <div className="flex gap-2">{[["score", "Overall"], ["cons", "Most consistent"], ["growth", "Most growth"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`flex-1 py-2 rounded-lg text-xs ${view === k ? "bg-emerald-400 text-zinc-950 font-bold" : "bg-zinc-800"}`}>{l}</button>)}</div>
+      <div className="flex gap-2">{[["score", "Overall"], ["cons", "Most consistent"], ["growth", "Most growth"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`flex-1 py-2 rounded-lg text-xs ${view === k ? "bg-[#101810] text-[#86efac] border border-[#28613a] font-bold" : "bg-zinc-800"}`}>{l}</button>)}</div>
       <div className="grid grid-cols-3 gap-2 items-end">
         {[1, 0, 2].map((i) => sorted[i] && (
           <button key={i} onClick={() => onProfile(sorted[i].uid)} className={`bg-zinc-900 rounded-2xl p-3 text-center border ${i === 0 ? "border-amber-400 pb-8" : "border-zinc-800"}`}>
