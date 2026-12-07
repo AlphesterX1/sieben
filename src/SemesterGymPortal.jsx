@@ -538,7 +538,7 @@ const PROFILE_QUOTES = [
   "You are a mistake",
   "BIG MOOSCLES",
   "To confuse your enemy you must confuse yourself",
-  "EYYY MOODDRIIIII, MOOODDRIII NEEEEE",
+  "EYYY MODDRIIIII, MOOODDRIII NEEEEE",
   "Fireeeeuhhhhh Fireeeeuhhhhh Fireeeuhhhhh",
   "Workout panra",
   "Lift those big weights big man",
