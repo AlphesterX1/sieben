@@ -6,7 +6,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, collection, doc, onSnapshot, setDoc, addDoc, deleteDoc, updateDoc,
-  arrayUnion, arrayRemove,
+  query, where, getDocs, runTransaction, arrayUnion, arrayRemove,
 } from "firebase/firestore";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import {
@@ -283,7 +283,29 @@ function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, on
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }));
     const prs = exercises.filter((e) => e.sets.some((s) => s.pr)).length;
     const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (+s.w || 0) * (+s.r || 0), 0), 0);
-    await addDoc(pub("workouts"), { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, exercises, prs, volume, reactions: {}, createdAt: Date.now() });
+    // A user may have only one workout document per calendar day. First catch
+    // legacy/random-ID entries, then use a deterministic ID + transaction so
+    // two tabs/devices cannot create the same user's daily entry concurrently.
+    const dailyQuery = query(pub("workouts"), where("uid", "==", uid));
+    const existingDaily = await getDocs(dailyQuery);
+    if (existingDaily.docs.some((d) => d.data().date === session.date)) {
+      window.alert(`You already have a workout logged for ${session.date}. Only one entry per day is allowed.`);
+      return;
+    }
+    const workoutRef = doc(pub("workouts"), `${uid}_${session.date}`);
+    try {
+      await runTransaction(db, async (tx) => {
+        const existing = await tx.get(workoutRef);
+        if (existing.exists()) throw new Error("DAILY_WORKOUT_EXISTS");
+        tx.set(workoutRef, { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, exercises, prs, volume, reactions: {}, createdAt: Date.now() });
+      });
+    } catch (err) {
+      if (err.message === "DAILY_WORKOUT_EXISTS") {
+        window.alert(`You already have a workout logged for ${session.date}. Only one entry per day is allowed.`);
+        return;
+      }
+      throw err;
+    }
     if (saveTpl && session.tplId) {
       const t = templates.find((x) => x.id === session.tplId);
       if (t) await updateDoc(doc(priv(uid), t.id), { exercises: session.exercises.filter((e) => !e.skipped).map((e) => ({ name: e.name, bw: e.bw, sets: e.sets.length, reps: +e.sets[0]?.r || 8, weight: +e.sets[0]?.w || 0 })) });
@@ -673,7 +695,28 @@ export default function SemesterGymPortal() {
   useEffect(() => {
     if (!user) return;
     const u1 = onSnapshot(pub("profiles"), (s) => setProfiles(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))));
-    const u2 = onSnapshot(pub("workouts"), (s) => setWorkouts(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    const u2 = onSnapshot(pub("workouts"), (s) => {
+      const docs = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      // Automatically clean up duplicate entries already in Firestore. Keep
+      // the earliest saved entry for each (user, date), deleting the extras.
+      const groups = new Map();
+      docs.forEach((w) => {
+        if (!w.uid || !w.date) return;
+        const key = `${w.uid}__${w.date}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(w);
+      });
+      const duplicateIds = [];
+      groups.forEach((items) => {
+        if (items.length < 2) return;
+        items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.id.localeCompare(b.id));
+        duplicateIds.push(...items.slice(1).map((w) => w.id));
+      });
+      if (duplicateIds.length) {
+        Promise.all(duplicateIds.map((id) => deleteDoc(doc(pub("workouts"), id)).catch((e) => console.error("Could not remove duplicate workout", id, e))));
+      }
+      setWorkouts(docs.filter((w) => !duplicateIds.includes(w.id)));
+    });
     const u3 = onSnapshot(priv(user.uid), (s) => setTemplates(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
     const u4 = onSnapshot(doc(pub("settings"), "challenge"), (s) => s.exists() && setEnd(s.data().semesterEnd));
     const u5 = onSnapshot(doc(pub("settings"), "champion"), (s) => setChamp(s.exists() ? s.data() : null));
