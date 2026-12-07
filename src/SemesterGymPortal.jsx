@@ -534,11 +534,16 @@ function Wrap({ secs, startedAt, editing, savedEndedAt, canSave, onClose, onSave
 
 /* ---------- Profile dashboard ---------- */
 const PROFILE_QUOTES = [
-  "Its one day or day one",
-  "You are mistake",
-  "There are no acidents except you",
-  "mmmmmmmmm BIG MOOSCLES",
-  "Fireeuhhhh FIreeeuhhh Fireeeuhhhh...",
+  "There are no accidents except you",
+  "You are a mistake",
+  "BIG MOOSCLES",
+  "To confuse your enemy you must confuse yourself",
+  "EYYY MODDRIIIII, MOOODDRIII NEEEEE",
+  "Fireeeeuhhhhh Fireeeeuhhhhh Fireeeuhhhhh",
+  "Workout panra",
+  "Lift those big weights big man",
+  ":)",
+  "Its not over until you win",
 ];
 function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, onProfile }) {
   const [quote] = useState(() => PROFILE_QUOTES[Math.floor(Math.random() * PROFILE_QUOTES.length)]);
