@@ -396,7 +396,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDat
   const totalSets = session?.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.length, 0) || 0;
   const doneSets = session?.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0) || 0;
 
-  const finish = async ({ intensity, note, duration, saveTpl }) => {
+  const finish = async ({ intensity, note, saveTpl }) => {
     const exercises = session.exercises.filter((e) => !e.skipped && e.sets.some((s) => s.done))
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }));
     const prs = exercises.filter((e) => e.sets.some((s) => s.pr)).length;
