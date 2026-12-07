@@ -36,11 +36,11 @@ const priv = (uid) => collection(db, "artifacts", APP_ID, "users", uid, "routine
 const APP_STYLES = `
   :root { color-scheme: dark; }
   body { background:#070d09; }
-  .app-shell { background:radial-gradient(ellipse at 50% -18%,rgba(30,83,54,.30),transparent 42%),#070d09; color:#edf5ef; min-height:100vh; }
+  .app-shell { background:#090f0b; color:#edf5ef; min-height:100vh; }
   .app-header { background:rgba(7,13,9,.88)!important; border-color:rgba(133,164,140,.14)!important; box-shadow:0 8px 32px rgba(0,0,0,.16); }
   .app-brand { letter-spacing:-.045em; }
   .app-main { max-width:1120px!important; padding:26px 22px 42px!important; }
-  .app-card { background:linear-gradient(145deg,rgba(20,32,24,.96),rgba(13,22,16,.98))!important; border:1px solid rgba(136,170,143,.15)!important; border-radius:20px!important; box-shadow:0 10px 30px rgba(0,0,0,.12); }
+  .app-card { background:#111a13!important; border:1px solid rgba(136,170,143,.13)!important; border-radius:16px!important; box-shadow:none; }
   .app-card:hover { border-color:rgba(93,184,119,.28)!important; }
   .app-primary { background:#a8e6b7!important; color:#102016!important; border-radius:12px!important; box-shadow:0 4px 14px rgba(95,190,122,.12); }
   .app-primary:hover { background:#c1f0ca!important; }
@@ -52,10 +52,10 @@ const APP_STYLES = `
   .app-muted { color:#91a497; }
   .app-kicker { color:#a8e6b7; font-size:10px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
   .app-title { color:#f1f7f2; letter-spacing:-.045em; }
-  .app-stat { background:linear-gradient(145deg,#14251a,#0e1912); border:1px solid rgba(136,170,143,.13); border-radius:17px; padding:16px; min-width:0; }
+  .app-stat { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; padding:15px; min-width:0; }
   .app-stat-value { font-size:clamp(22px,3vw,30px); line-height:1; font-weight:900; letter-spacing:-.05em; color:#eaf5ec; }
   .app-divider { border-color:rgba(136,170,143,.13); }
-  .app-exercise { background:linear-gradient(145deg,#142219,#0d1711); border:1px solid rgba(136,170,143,.16); border-radius:18px; overflow:hidden; }
+  .app-exercise { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; overflow:hidden; }
   .app-set-head { display:grid; grid-template-columns:42px minmax(58px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; color:#84988a; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:0 8px 8px; }
   .app-set-row { display:grid; grid-template-columns:42px minmax(58px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; padding:7px 8px; border-top:1px solid rgba(136,170,143,.10); }
   .app-set-number { width:28px;height:28px;border-radius:9px;background:#1b2b20;color:#a9c4ae;display:grid;place-items:center;font-size:11px;font-weight:800; }
@@ -73,10 +73,30 @@ const GRADS = ["from-emerald-400 to-cyan-500", "from-amber-400 to-rose-500", "fr
 const SPLITS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full Body", "Calisthenics", "Cardio"];
 const TAGS = ["emerald", "cyan", "amber", "rose", "violet", "sky"];
 const TAGCLS = { emerald: "bg-emerald-400", cyan: "bg-cyan-400", amber: "bg-amber-400", rose: "bg-rose-400", violet: "bg-violet-400", sky: "bg-sky-400" };
-const LIFTS = ["Bench Press", "Squat", "Deadlift", "Overhead Press", "Barbell Row", "Pull-up", "Push-up", "Dip", "Incline DB Press",
-  "Lat Pulldown", "Leg Press", "Romanian Deadlift", "Lunge", "Bicep Curl", "Tricep Pushdown", "Lateral Raise", "Cable Fly",
-  "Face Pull", "Leg Curl", "Calf Raise"];
-const BW_LIFTS = ["Pull-up", "Push-up", "Dip"];
+const EXERCISE_LIBRARY = {
+  Push: [
+    "Barbell Bench Press", "Dumbbell Bench Press", "Incline Barbell Press", "Incline Dumbbell Press", "Decline Bench Press",
+    "Machine Chest Press", "Smith Machine Bench Press", "Push-up", "Weighted Push-up", "Chest Dip", "Cable Chest Fly",
+    "Pec Deck", "Standing Overhead Press", "Seated Dumbbell Shoulder Press", "Arnold Press", "Machine Shoulder Press",
+    "Dumbbell Lateral Raise", "Cable Lateral Raise", "Front Raise", "Reverse Pec Deck", "Triceps Pushdown",
+    "Overhead Cable Triceps Extension", "Skull Crusher", "EZ-Bar French Press", "Close-Grip Bench Press", "Diamond Push-up"
+  ],
+  Pull: [
+    "Conventional Deadlift", "Barbell Row", "Pendlay Row", "One-Arm Dumbbell Row", "Chest-Supported Row", "Seated Cable Row",
+    "T-Bar Row", "Lat Pulldown", "Close-Grip Lat Pulldown", "Straight-Arm Pulldown", "Pull-up", "Chin-up", "Assisted Pull-up",
+    "Face Pull", "Dumbbell Shrug", "Barbell Shrug", "Barbell Biceps Curl", "Dumbbell Biceps Curl", "Hammer Curl",
+    "Preacher Curl", "Incline Dumbbell Curl", "Cable Curl", "Reverse Curl", "Wrist Curl", "Back Extension"
+  ],
+  Legs: [
+    "Barbell Back Squat", "Front Squat", "Goblet Squat", "Smith Machine Squat", "Leg Press", "Hack Squat", "Bulgarian Split Squat",
+    "Walking Lunge", "Reverse Lunge", "Leg Extension", "Romanian Deadlift", "Stiff-Leg Deadlift", "Lying Leg Curl",
+    "Seated Leg Curl", "Nordic Curl", "Hip Thrust", "Glute Bridge", "Cable Kickback", "Standing Calf Raise",
+    "Seated Calf Raise", "Adductor Machine", "Abductor Machine", "Step-up", "Sumo Deadlift"
+  ]
+};
+const LIFTS = [...new Set(Object.values(EXERCISE_LIBRARY).flat())];
+const BW_LIFTS = ["Pull-up", "Chin-up", "Assisted Pull-up", "Push-up", "Weighted Push-up", "Chest Dip", "Diamond Push-up"];
+const exerciseKey = (name) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const INTENSITY = ["Light", "Moderate", "High", "Beast Mode"];
 const ex = (name, sets = 3, reps = 8, weight = 20) => ({ name, sets, reps, weight, bw: BW_LIFTS.includes(name) });
 const PACKS = {
@@ -263,13 +283,20 @@ const Stepper = ({ label, value, step, onChange }) => (
     <button className="w-11 h-11 shrink-0 bg-zinc-800 rounded-lg" onClick={() => onChange((+value || 0) + step)}><Plus size={16} className="mx-auto" /></button>
   </div>
 );
-function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, initialWorkout, onTemplateStarted, onEditComplete, profile }) {
+function WorkoutTab({ uid, templates, customExercises = [], workouts, initialDate, initialTemplate, initialWorkout, onTemplateStarted, onEditComplete, profile }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const [rest, setRest] = useState({ preset: 90, left: 0 });
   const [wrap, setWrap] = useState(false);
+  const [exercisePicker, setExercisePicker] = useState(false);
+  const [exerciseCategory, setExerciseCategory] = useState("Push");
+  const [exerciseSearch, setExerciseSearch] = useState("");
+  const [customName, setCustomName] = useState("");
+  const [customCategory, setCustomCategory] = useState("Push");
+  const [customBw, setCustomBw] = useState(false);
+  const [savingCustom, setSavingCustom] = useState(false);
   useEffect(() => { if (initialDate) setDate(initialDate); }, [initialDate]);
   useEffect(() => {
     if (!session) return;
@@ -321,7 +348,37 @@ function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, in
   const setEx = (ei, patch) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, ...patch } : e)) }));
   const addSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => { if (i !== ei) return e; const l = e.sets[e.sets.length - 1] || { w: 20, r: 8 }; return { ...e, sets: [...e.sets, { w: l.w, r: l.r, done: false, pr: false }] }; }) }));
   const delSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, sets: e.sets.slice(0, -1) } : e)) }));
-  const addEx = (name) => name && setSession((s) => ({ ...s, exercises: [...s.exercises, { name, bw: BW_LIFTS.includes(name), skipped: false, sets: [{ w: 20, r: 8, done: false, pr: false }] }] }));
+  const addEx = (name, bw = BW_LIFTS.includes(name)) => {
+    if (!name) return;
+    setSession((s) => ({ ...s, exercises: [...s.exercises, { name, bw, skipped: false, sets: [{ w: 20, r: 8, done: false, pr: false }] }] }));
+    setExercisePicker(false);
+    setExerciseSearch("");
+  };
+  const saveCustomExercise = async () => {
+    const name = customName.trim();
+    if (!name) return;
+    const alreadyExists = [...LIFTS, ...customExercises.map((e) => e.name)].some((n) => n.toLowerCase() === name.toLowerCase());
+    if (alreadyExists) {
+      addEx([...LIFTS, ...customExercises.map((e) => e.name)].find((n) => n.toLowerCase() === name.toLowerCase()), customBw);
+      setCustomName("");
+      return;
+    }
+    setSavingCustom(true);
+    try {
+      const id = `exercise_${exerciseKey(name)}`;
+      await setDoc(doc(priv(uid), id), { kind: "customExercise", name, category: customCategory, bw: customBw, createdAt: Date.now() });
+      addEx(name, customBw);
+      setCustomName("");
+      setCustomBw(false);
+      setExerciseCategory(customCategory);
+    } catch (err) {
+      console.error("Could not save custom exercise", err);
+      window.alert("Could not save this exercise. Please try again.");
+    } finally { setSavingCustom(false); }
+  };
+  const customForCategory = customExercises.filter((e) => e.category === exerciseCategory);
+  const libraryForCategory = [...EXERCISE_LIBRARY[exerciseCategory], ...customForCategory.map((e) => e.name)];
+  const filteredExercises = libraryForCategory.filter((name) => name.toLowerCase().includes(exerciseSearch.toLowerCase()));
 
   const totalSets = session?.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.length, 0) || 0;
   const doneSets = session?.exercises.filter((e) => !e.skipped).reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0) || 0;
@@ -367,11 +424,11 @@ function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, in
   };
 
   if (!session) return (
-    <div className="space-y-5">
-      <div><p className="app-kicker">Workout studio</p><h1 className="app-title text-3xl font-black mt-1">Start training</h1><p className="app-muted text-sm mt-2">Pick up where you left off or start a fresh session.</p></div>
-      <Card className="flex flex-wrap items-center gap-3"><div className="flex-1 min-w-[150px]"><p className="text-xs app-muted mb-1">Training date</p><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div><button className="text-xs text-emerald-200 font-bold" onClick={() => setDate(today())}>Today</button></Card>
-      <button onClick={() => start(null)} className="w-full rounded-2xl border border-emerald-200/20 bg-[linear-gradient(100deg,#a8e6b7,#7dc994)] p-4 text-left text-[#102016] flex items-center justify-between"><span><b className="block text-base">Start empty workout</b><span className="text-xs opacity-70">Build your session as you go</span></span><span className="w-10 h-10 rounded-xl bg-black/10 grid place-items-center"><Play size={19}/></span></button>
-      <div><div className="flex items-end justify-between mb-3"><div><p className="app-kicker">Saved routines</p><h2 className="text-xl font-extrabold mt-1">Your templates</h2></div><span className="app-muted text-xs">{templates.length} routines</span></div>
+    <div className="space-y-5 max-w-3xl mx-auto">
+      <div className="flex items-end justify-between"><div><p className="app-kicker">{new Date(date + "T00:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</p><h1 className="app-title text-2xl font-bold mt-1">Ready to train?</h1></div><button className="text-xs app-muted underline" onClick={() => setDate(today())}>Today</button></div>
+      <button onClick={() => start(null)} className="w-full rounded-2xl bg-[#a8e6b7] hover:bg-[#c1f0ca] p-5 text-left text-[#102016] flex items-center justify-between transition"><span><b className="block text-lg font-bold">Start workout</b><span className="text-sm opacity-70">Start with a blank session</span></span><span className="w-11 h-11 rounded-full bg-black/10 grid place-items-center"><Play size={20}/></span></button>
+      <div className="flex items-center gap-3"><span className="text-xs app-muted">Workout date</span><Input type="date" className="max-w-[170px]" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><div className="flex items-end justify-between mb-3"><div><p className="app-kicker">Quick start</p><h2 className="text-lg font-bold mt-1">Your routines</h2></div><span className="app-muted text-xs">{templates.length}</span></div>
         {templates.length === 0 ? <Card><p className="text-sm app-muted">No routines yet. Add a starter pack in Templates to get one-tap workouts.</p></Card> : <div className="grid sm:grid-cols-2 gap-3">{templates.map((t) => <Card key={t.id} className="flex flex-col"><div className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || 'bg-emerald-400'}`} /><span className="text-[10px] app-muted uppercase tracking-wider font-bold">{t.split}</span></div><b className="text-lg mt-2">{t.name}</b><p className="app-muted text-xs mt-1 mb-4">{t.exercises.length} exercises · {t.exercises.reduce((n,e)=>n+(+e.sets||0),0)} sets</p><Primary className="w-full mt-auto flex items-center justify-center gap-2" onClick={() => start(t)}><Play size={15}/> Start workout</Primary></Card>)}</div>}
       </div>
     </div>
@@ -417,9 +474,25 @@ function WorkoutTab({ uid, templates, workouts, initialDate, initialTemplate, in
             <div className="flex gap-2 mt-3"><Ghost onClick={() => addSet(ei)} className="!py-1.5 text-xs">+ Add set</Ghost><Ghost onClick={() => delSet(ei)} className="!py-1.5 text-xs">− Remove set</Ghost></div></div>}
         </div>
       ); })}
-      <select className="w-full bg-zinc-800 rounded-xl p-3 text-sm" value="" onChange={(e) => { addEx(e.target.value === "__c" ? prompt("Exercise name") : e.target.value); }}>
-        <option value="">+ Add exercise…</option>{LIFTS.map((l) => <option key={l}>{l}</option>)}<option value="__c">Custom…</option></select>
-      <div className="flex gap-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-1" onClick={() => setWrap(true)}>Finish</Primary></div>
+      <button onClick={() => setExercisePicker(true)} className="w-full rounded-xl border border-dashed border-emerald-300/30 bg-emerald-300/[0.04] p-4 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/[0.08]"><Plus size={17}/> Add exercise</button>
+      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => setWrap(true)}>Finish workout</Primary></div>
+      {exercisePicker && <Modal title="Add exercise" onClose={() => setExercisePicker(false)}>
+        <div className="space-y-4">
+          <Input autoFocus className="w-full" placeholder="Search exercises…" value={exerciseSearch} onChange={(e) => setExerciseSearch(e.target.value)} />
+          <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setExerciseCategory(cat)} className={`rounded-lg py-2.5 text-sm font-semibold ${exerciseCategory === cat ? "bg-[#a8e6b7] text-[#102016]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
+          <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06] rounded-xl border border-white/[0.07]">
+            {filteredExercises.map((name) => <button key={name} onClick={() => addEx(name, BW_LIFTS.includes(name) || customExercises.find((e) => e.name === name)?.bw)} className="w-full text-left px-3 py-3 text-sm flex items-center justify-between hover:bg-white/[0.05]"><span>{name}</span><Plus size={15} className="text-emerald-300"/></button>)}
+            {!filteredExercises.length && <p className="p-4 text-sm app-muted">No matching exercises in {exerciseCategory}.</p>}
+          </div>
+          <div className="border-t border-white/10 pt-4 space-y-3">
+            <div><p className="font-semibold text-sm">Create custom exercise</p><p className="text-xs app-muted mt-1">Saved to your account and available next time.</p></div>
+            <Input className="w-full" placeholder="Exercise name" value={customName} onChange={(e) => setCustomName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveCustomExercise(); }} />
+            <div className="grid grid-cols-3 gap-2">{["Push","Pull","Legs"].map((cat) => <button key={cat} onClick={() => setCustomCategory(cat)} className={`rounded-lg py-2 text-xs font-semibold ${customCategory === cat ? "bg-[#a8e6b7] text-[#102016]" : "bg-white/[0.06] text-zinc-400"}`}>{cat}</button>)}</div>
+            <label className="flex items-center gap-2 text-xs text-zinc-300"><input type="checkbox" checked={customBw} onChange={(e) => setCustomBw(e.target.checked)} className="accent-emerald-300"/> Bodyweight exercise</label>
+            <Primary className="w-full" disabled={!customName.trim() || savingCustom} onClick={saveCustomExercise}>{savingCustom ? "Saving…" : "Save & add exercise"}</Primary>
+          </div>
+        </div>
+      </Modal>}
       {wrap && <Wrap secs={elapsed} canSave={!!session.tplId} onClose={() => setWrap(false)} onSave={finish} />}
     </div>
   );
@@ -702,15 +775,16 @@ function StatsTab({ me, rows }) {
 }
 
 /* ---------- App shell ---------- */
-const TABS = [["profile", "Profile", UserCircle], ["calendar", "Calendar", CalendarDays], ["board", "Leaderboard", Trophy], ["templates", "Templates", LayoutList]];
+const TABS = [["workout", "Workout", Dumbbell], ["profile", "Profile", UserCircle], ["calendar", "Calendar", CalendarDays], ["board", "Leaderboard", Trophy], ["templates", "Templates", LayoutList]];
 
 export default function SemesterGymPortal() {
   const [user, setUser] = useState(undefined);
   const [profiles, setProfiles] = useState(null);
   const [workouts, setWorkouts] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [customExercises, setCustomExercises] = useState([]);
   const [end, setEnd] = useState(defaultEnd());
-  const [tab, setTab] = useState("profile");
+  const [tab, setTab] = useState("workout");
   const [deployDate, setDeployDate] = useState(null);
   const [deployTemplate, setDeployTemplate] = useState(null);
   const [editWorkout, setEditWorkout] = useState(null);
@@ -744,7 +818,11 @@ export default function SemesterGymPortal() {
       }
       setWorkouts(docs.filter((w) => !duplicateIds.includes(w.id)));
     });
-    const u3 = onSnapshot(priv(user.uid), (s) => setTemplates(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    const u3 = onSnapshot(priv(user.uid), (s) => {
+      const items = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setTemplates(items.filter((x) => x.kind !== "customExercise"));
+      setCustomExercises(items.filter((x) => x.kind === "customExercise"));
+    });
     const u4 = onSnapshot(doc(pub("settings"), "challenge"), (s) => s.exists() && setEnd(s.data().semesterEnd));
     const u5 = onSnapshot(doc(pub("settings"), "champion"), (s) => setChamp(s.exists() ? s.data() : null));
     return () => [u1, u2, u3, u4, u5].forEach((f) => f());
@@ -786,14 +864,14 @@ export default function SemesterGymPortal() {
       </header>
       <main className="app-main mx-auto">
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
-        {tab === "workout" && <WorkoutTab uid={user.uid} templates={templates} workouts={workouts} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialWorkout={editWorkout} onTemplateStarted={() => setDeployTemplate(null)} onEditComplete={() => setEditWorkout(null)} />}
+        {tab === "workout" && <WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialWorkout={editWorkout} onTemplateStarted={() => setDeployTemplate(null)} onEditComplete={() => setEditWorkout(null)} />}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} onDeploy={deploy} />}
         {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onEdit={(w) => { setEditWorkout(w); setDeployTemplate(null); setDeployDate(w.date); setTab("workout"); }} />}
         {tab === "board" && <LeaderboardTab uid={user.uid} rows={rows} end={end} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "feed" && <FeedTab uid={user.uid} workouts={workouts} profiles={profiles} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "stats" && <StatsTab me={me} rows={rows} />}
       </main>
-      <nav className="app-nav app-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+      <nav className="app-nav app-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
         {TABS.map(([k, l, I]) => <button key={k} onClick={() => setTab(k)} className={`py-3 flex flex-col items-center gap-1 text-[10px] font-semibold ${tab === k ? "app-tab-active" : "text-zinc-500"}`}><I size={20} />{l}</button>)}
       </nav>
       {account && <AccountModal user={user} profile={profile} onClose={() => setAccount(false)} />}
