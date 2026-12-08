@@ -56,6 +56,12 @@ const APP_STYLES = `
   .app-stat-value { font-size:clamp(22px,3vw,30px); line-height:1; font-weight:900; letter-spacing:-.05em; color:#eaf5ec; }
   .app-divider { border-color:rgba(136,170,143,.13); }
   .app-exercise { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; overflow:hidden; }
+  @keyframes exercise-slam { 0%{transform:translateY(0) scale(1);filter:brightness(1)} 24%{transform:translateY(-15px) scale(1.025);filter:brightness(1.28)} 58%{transform:translateY(5px) scale(.985);filter:brightness(1.15)} 78%{transform:translateY(-2px) scale(1.008)} 100%{transform:translateY(0) scale(1)} }
+  @keyframes set-log-pop { 0%{transform:scale(1)} 35%{transform:scale(1.16);filter:brightness(1.6)} 70%{transform:scale(.94)} 100%{transform:scale(1)} }
+  .app-exercise.exercise-complete { animation:exercise-slam .62s cubic-bezier(.16,1,.3,1); border-color:rgba(74,222,128,.82); box-shadow:0 0 0 1px rgba(74,222,128,.2),0 0 30px rgba(34,197,94,.34),inset 0 0 24px rgba(34,197,94,.08); }
+  .app-exercise.exercise-complete-pr { border-color:rgba(250,204,21,.95); box-shadow:0 0 0 1px rgba(250,204,21,.24),0 0 34px rgba(250,204,21,.4),inset 0 0 24px rgba(250,204,21,.1); }
+  .set-log-success { animation:set-log-pop .32s cubic-bezier(.16,1,.3,1); }
+  @media (prefers-reduced-motion:reduce){.app-exercise.exercise-complete,.set-log-success{animation-duration:.01ms!important}}
   .app-set-head { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; color:#84988a; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:0 8px 8px; }
   .app-set-row { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; padding:7px 8px; border-top:1px solid rgba(136,170,143,.10); }
   .app-set-number { width:28px;height:28px;border-radius:9px;background:#1b2b20;color:#a9c4ae;display:grid;place-items:center;font-size:11px;font-weight:800; }
@@ -360,7 +366,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
   return embedded ? <div className="rounded-xl border border-white/10 bg-[#0b140e] p-3">{pickerContent}</div> : <Modal title="Add exercise" onClose={onClose}>{pickerContent}</Modal>;
 }
 
-function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboardRows = [], initialDate, initialTemplate, initialFreestyle = false, initialWorkout, onTemplateStarted, onEditComplete, profile }) {
+function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboardRows = [], initialDate, initialTemplate, initialFreestyle = false, initialWorkout, onTemplateStarted, onEditComplete, profile, pauseRequest = 0, onPauseChange }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -372,21 +378,49 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
   const [exercisePicker, setExercisePicker] = useState(false);
   useEffect(() => { if (initialDate) setDate(initialDate); }, [initialDate]);
   useEffect(() => {
-    if (!session || editingId || !session.startedAt || session.endedAt) return;
-    const t = setInterval(() => { setClockNow(Date.now()); setElapsed(Math.max(0, Math.floor((Date.now() - session.startedAt) / 1000))); setRest((r) => (r.left > 0 ? { ...r, left: r.left - 1 } : r)); }, 1000);
+    if (!session || editingId || !session.startedAt || session.endedAt || session.pausedAt) return;
+    const t = setInterval(() => {
+      const now = Date.now();
+      setClockNow(now);
+      setElapsed(Math.max(0, Math.floor((now - session.startedAt - (session.pausedSeconds || 0) * 1000) / 1000)));
+      setRest((r) => (r.left > 0 ? { ...r, left: r.left - 1 } : r));
+    }, 1000);
     return () => clearInterval(t);
-  }, [!!session, editingId, session?.startedAt, session?.endedAt]);
+  }, [!!session, editingId, session?.startedAt, session?.endedAt, session?.pausedAt, session?.pausedSeconds]);
+
+  useEffect(() => {
+    if (!pauseRequest || !session || editingId || session.pausedAt || session.endedAt) return;
+    const now = Date.now();
+    setElapsed(Math.max(0, Math.floor((now - session.startedAt - (session.pausedSeconds || 0) * 1000) / 1000)));
+    setSession((old) => old ? { ...old, pausedAt: now } : old);
+    onPauseChange?.(true);
+  }, [pauseRequest]);
+
+  const pauseWorkout = () => {
+    if (!session || session.pausedAt || editingId) return;
+    const now = Date.now();
+    setElapsed(Math.max(0, Math.floor((now - session.startedAt - (session.pausedSeconds || 0) * 1000) / 1000)));
+    setSession((old) => old ? { ...old, pausedAt: now } : old);
+    onPauseChange?.(true);
+  };
+  const resumeWorkout = () => {
+    if (!session?.pausedAt) return;
+    const pausedFor = Math.max(0, Math.floor((Date.now() - session.pausedAt) / 1000));
+    setSession((old) => old ? { ...old, pausedAt: null, pausedSeconds: (old.pausedSeconds || 0) + pausedFor } : old);
+    onPauseChange?.(false);
+  };
 
   const history = useMemo(() => workouts.filter((w) => w.uid === uid), [workouts, uid]);
   const histBest = (name) => Math.max(0, ...history.flatMap((w) => (w.exercises || []).filter((e) => e.name === name).flatMap((e) => (e.sets || []).filter((set) => set.done).map((set) => +set.w || 0))));
 
   const start = (t) => {
     setEditingId(null);
+    onPauseChange?.(false);
     const startedAt = Date.now();
     setElapsed(0);
     setClockNow(startedAt);
     setSession({
-      startedAt, endedAt: null,
+      startedAt, endedAt: null, pausedAt: null, pausedSeconds: 0,
       tplId: t?.id || null, title: t?.name || "Freestyle Session", split: t?.split || "Freestyle", date,
       exercises: (t?.exercises || []).map((e) => ({ name: e.name, bw: !!e.bw, skipped: false,
         sets: Array.from({ length: e.sets }, () => ({ w: e.weight, r: e.reps, done: false, pr: false })) })),
@@ -466,7 +500,8 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (+s.w || 0) * (+s.r || 0), 0), 0);
     const endedAt = editingId ? (session.endedAt || null) : (session.endedAt || Date.now());
     const startedAt = session.startedAt || (editingId ? null : endedAt);
-    const durationSeconds = editingId ? Math.max(0, +(session.durationSeconds || ((session.duration || 0) * 60))) : Math.max(0, Math.floor((endedAt - startedAt) / 1000));
+    const pausedMs = (session.pausedSeconds || 0) * 1000 + (session.pausedAt ? Math.max(0, endedAt - session.pausedAt) : 0);
+    const durationSeconds = editingId ? Math.max(0, +(session.durationSeconds || ((session.duration || 0) * 60))) : Math.max(0, Math.floor((endedAt - startedAt - pausedMs) / 1000));
     const duration = editingId ? Math.round(durationSeconds / 60) : Math.round(durationSeconds / 60);
     const workoutData = { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, durationSeconds, startedAt, endedAt, startClock: clockTime(startedAt), endClock: clockTime(endedAt), exercises, prs, volume };
     const completedSummary = { title: session.title, exercises: exercises.map((e) => ({ name: e.name, sets: e.sets.map((st) => ({ reps: +st.r || 0, weight: +st.w || 0 })) })) };
@@ -500,7 +535,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
       if (t) await updateDoc(doc(priv(uid), t.id), { exercises: session.exercises.filter((e) => !e.skipped).map((e) => ({ name: e.name, bw: e.bw, sets: e.sets.length, reps: +e.sets[0]?.r || 8, weight: +e.sets[0]?.w || 0 })) });
     }
     setCelebration({ ...completedSummary, uid, leaderboardRows });
-    setSession(null); setWrap(false); setEditingId(null); onEditComplete?.();
+    setSession(null); setWrap(false); setEditingId(null); onPauseChange?.(false); onEditComplete?.();
     return true;
   };
 
@@ -522,8 +557,11 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         {editingId && <div className="text-xs font-bold text-amber-400">Editing previous workout · {session.date}</div>}
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0"><p className="app-kicker">{editingId ? "Editing session" : "Live workout"}</p><Input className="w-full font-bold mt-1" value={session.title} onChange={(e) => setSession({ ...session, title: e.target.value })} /></div>
-          <div className="text-right"><span className="block font-mono text-[#86efac]">{mmss(elapsed)}</span><span className="block text-[10px] text-zinc-500">Started {clockTime(session.startedAt)} · Now {clockTime(clockNow)}</span></div>
+          <div className="text-right"><span className="block font-mono text-[#86efac]">{mmss(elapsed)}</span><span className="block text-[10px] text-zinc-500">Started {clockTime(session.startedAt)} · {session.pausedAt ? "Paused" : `Now ${clockTime(clockNow)}`}</span>
+            {!editingId && <button onClick={session.pausedAt ? resumeWorkout : pauseWorkout} className={`mt-1 rounded-lg px-3 py-1.5 text-xs font-bold border ${session.pausedAt ? "bg-emerald-300 text-[#07140b] border-emerald-200" : "bg-white/[.06] text-amber-200 border-white/10"}`}>{session.pausedAt ? "▶ Resume" : "Ⅱ Pause"}</button>}
+          </div>
         </div>
+        {session.pausedAt && <div className="rounded-xl border border-amber-300/25 bg-amber-300/[.08] px-3 py-2 text-xs text-amber-100 flex items-center justify-between"><span>Workout paused · Your progress is safe while you browse.</span><button onClick={resumeWorkout} className="font-bold underline">Resume workout</button></div>}
         <div className="flex items-center gap-3 text-xs text-zinc-400">
           <span>{doneSets}/{totalSets} sets</span>
           <div className="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} /></div>
@@ -537,8 +575,10 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         const prevWorkout = [...history].filter((w) => w.date < session.date).sort((a,b) => b.date.localeCompare(a.date)).find((w) => (w.exercises || []).some((x) => x.name === e.name));
         const prevEx = prevWorkout?.exercises?.find((x) => x.name === e.name);
         const prevSets = prevEx?.sets || [];
+        const exerciseComplete = !e.skipped && e.sets.length > 0 && e.sets.every((st) => st.done);
+        const exerciseHasPR = exerciseComplete && e.sets.some((st) => st.pr);
         return (
-        <div key={ei} className={`app-exercise ${e.skipped ? "opacity-45" : ""}`}>
+        <div key={ei} className={`app-exercise ${e.skipped ? "opacity-45" : ""} ${exerciseComplete ? `exercise-complete ${exerciseHasPR ? "exercise-complete-pr" : ""}` : ""}`}>
           <div className="p-4 pb-3"><div className="flex flex-wrap items-center gap-2 mb-1"><b className="flex-1 min-w-[8rem] text-base">{e.name}</b>
             <button onClick={() => setEx(ei, { bw: !e.bw })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.bw ? "Bodyweight ✓" : "BW?"}</button>
             <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button></div>
@@ -549,7 +589,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
                 <span className="app-set-number">{si + 1}</span>
                 <div className="app-stepper app-weight-control"><button aria-label="Decrease weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.max(0, Math.round(((+s.w || 0) - 0.5) * 10) / 10) })}><Minus size={11}/></button><input aria-label={`Set ${si+1} weight`} type="number" inputMode="decimal" step="0.5" value={s.w} onChange={(ev)=>upd(ei,si,{w:+ev.target.value})}/><button aria-label="Increase weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.round(((+s.w || 0) + 0.5) * 10) / 10 })}><Plus size={11}/></button></div>
                 <div className="app-stepper"><input aria-label={`Set ${si+1} reps`} type="number" inputMode="numeric" value={s.r} onChange={(ev)=>upd(ei,si,{r:+ev.target.value})}/></div>
-                <button onClick={() => upd(ei, si, { done: !s.done })} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done" : "bg-[#101810] text-[#86efac] border border-[#245b37]"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
+                <button onClick={() => upd(ei, si, { done: !s.done })} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done set-log-success" : "bg-[#101810] text-[#86efac] border border-[#245b37]"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
                 {s.pr && <span className="col-span-4 text-[10px] text-amber-300 font-bold pl-1">★ NEW PERSONAL RECORD</span>}
               </div>
             ))}
@@ -557,9 +597,9 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         </div>
       ); })}
       <button onClick={() => setExercisePicker(true)} className="w-full rounded-xl border border-dashed border-emerald-300/30 bg-emerald-300/[0.04] p-4 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/[0.08]"><Plus size={17}/> Add exercise</button>
-      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
+      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onPauseChange?.(false); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
       {exercisePicker && <ExercisePicker uid={uid} customExercises={customExercises} onClose={() => setExercisePicker(false)} onAdd={(name, bw) => { addEx(name, bw); setExercisePicker(false); }} />}
-      {wrap && <Wrap secs={elapsed} startedAt={session.startedAt} editing={!!editingId} savedEndedAt={session.endedAt} canSave={!!session.tplId} onClose={() => { if (!editingId) setSession((s) => ({ ...s, endedAt: null })); setWrap(false); }} onLogStart={playCompletionSound} onSave={finish} />}
+      {wrap && <Wrap secs={elapsed} startedAt={session.startedAt} pausedAt={session.pausedAt} pausedSeconds={session.pausedSeconds || 0} editing={!!editingId} savedEndedAt={session.endedAt} canSave={!!session.tplId} onClose={() => { if (!editingId) setSession((s) => ({ ...s, endedAt: null })); setWrap(false); }} onLogStart={playCompletionSound} onSave={finish} />}
       {celebration && <WorkoutCelebration summary={celebration} leaderboardRows={leaderboardRows} onClose={() => setCelebration(null)} />}
     </div>
   );
@@ -622,7 +662,7 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
   );
 }
 
-function Wrap({ secs, startedAt, editing, savedEndedAt, canSave, onClose, onLogStart, onSave }) {
+function Wrap({ secs, startedAt, pausedAt, pausedSeconds = 0, editing, savedEndedAt, canSave, onClose, onLogStart, onSave }) {
   const [intensity, setI] = useState("Moderate"), [note, setNote] = useState(""), [saveTpl, setSaveTpl] = useState(true), [logging, setLogging] = useState(false), [saveError, setSaveError] = useState("");
   const handleLog = async () => {
     if (logging) return;
@@ -641,7 +681,8 @@ function Wrap({ secs, startedAt, editing, savedEndedAt, canSave, onClose, onLogS
     }
   };
   const endedAt = savedEndedAt || (editing ? null : Date.now());
-  const durationSeconds = editing ? secs : Math.max(0, Math.floor((endedAt - (startedAt || endedAt)) / 1000));
+  const pausedMs = pausedSeconds * 1000 + (pausedAt && endedAt ? Math.max(0, endedAt - pausedAt) : 0);
+  const durationSeconds = editing ? secs : Math.max(0, Math.floor((endedAt - (startedAt || endedAt) - pausedMs) / 1000));
   return (
     <Modal title="Wrap up" onClose={onClose}>
       <div className="space-y-4">
@@ -986,6 +1027,9 @@ export default function SemesterGymPortal() {
   const [customExercises, setCustomExercises] = useState([]);
   const [end, setEnd] = useState(defaultEnd());
   const [tab, setTab] = useState("profile");
+  const [workoutTabMounted, setWorkoutTabMounted] = useState(false);
+  const [pauseRequest, setPauseRequest] = useState(0);
+  const [workoutPaused, setWorkoutPaused] = useState(false);
   const [deployDate, setDeployDate] = useState(null);
   const [deployTemplate, setDeployTemplate] = useState(null);
   const [freestyleStart, setFreestyleStart] = useState(false);
@@ -1050,10 +1094,16 @@ export default function SemesterGymPortal() {
     if (templateOrDate === "templates") { setTab("templates"); return; }
     const isTemplate = templateOrDate && typeof templateOrDate === "object";
     setEditWorkout(null);
+    setWorkoutTabMounted(true);
+    setWorkoutPaused(false);
     setDeployTemplate(isTemplate ? templateOrDate : null);
     setFreestyleStart(!isTemplate);
     setDeployDate(isTemplate ? (maybeDate || today()) : (maybeDate || templateOrDate || today()));
     setTab("activeWorkout");
+  };
+  const navigateTo = (nextTab) => {
+    if (tab === "activeWorkout" && nextTab !== "activeWorkout") setPauseRequest((n) => n + 1);
+    setTab(nextTab);
   };
 
   return (
@@ -1061,21 +1111,22 @@ export default function SemesterGymPortal() {
       <style>{APP_STYLES}</style>
       <header className="app-header sticky top-0 z-40 h-16 backdrop-blur border-b flex items-center px-4 sm:px-6 gap-4">
         <img src="/logo.png" alt="" className="h-8 w-auto" /><b className="app-brand font-black text-lg">Sieben<span className="text-emerald-300">.</span></b>
-        {tab === "activeWorkout" && <button onClick={() => setTab("profile")} className="text-xs text-emerald-200 font-semibold">← Profile</button>}
-        <nav className="hidden md:flex gap-1 ml-6">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-2 rounded-xl text-sm font-semibold transition ${tab === k ? "app-tab-active" : "text-zinc-400 hover:text-zinc-100"}`}>{l}</button>)}</nav>
+        {tab === "activeWorkout" && <button onClick={() => navigateTo("profile")} className="text-xs text-emerald-200 font-semibold">← Profile</button>}
+        {tab !== "activeWorkout" && workoutPaused && <button onClick={() => setTab("activeWorkout")} className="text-[11px] font-bold text-amber-200 bg-amber-300/10 border border-amber-300/25 rounded-lg px-2 py-1">Ⅱ Workout paused · Resume</button>}
+        <nav className="hidden md:flex gap-1 ml-6">{TABS.map(([k, l]) => <button key={k} onClick={() => navigateTo(k)} className={`px-3 py-2 rounded-xl text-sm font-semibold transition ${tab === k ? "app-tab-active" : "text-zinc-400 hover:text-zinc-100"}`}>{l}</button>)}</nav>
         <button className="ml-auto flex items-center gap-2" onClick={() => setAccount(true)}><span className="text-sm text-zinc-300 hidden sm:block">{profile.name}</span><Avatar p={profile} size="w-8 h-8" text="text-base" /></button>
       </header>
       <main className="app-main mx-auto">
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
-        {tab === "activeWorkout" && <WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => setEditWorkout(null)} />}
+        {workoutTabMounted && <div style={{ display: tab === "activeWorkout" ? "block" : "none" }}><WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} pauseRequest={pauseRequest} onPauseChange={setWorkoutPaused} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => { setEditWorkout(null); setWorkoutPaused(false); }} /></div>}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} customExercises={customExercises} onDeploy={deploy} />}
-        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onEdit={(w) => { setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
+        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onEdit={(w) => { setWorkoutTabMounted(true); setWorkoutPaused(false); setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
         {tab === "board" && <LeaderboardTab uid={user.uid} rows={rows} end={end} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "feed" && <FeedTab uid={user.uid} workouts={workouts} profiles={profiles} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "stats" && <StatsTab me={me} rows={rows} />}
       </main>
       <nav className="app-nav app-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
-        {TABS.map(([k, l, I]) => <button key={k} onClick={() => setTab(k)} className={`py-3 flex flex-col items-center gap-1 text-[10px] font-semibold ${tab === k ? "app-tab-active" : "text-zinc-500"}`}><I size={20} />{l}</button>)}
+        {TABS.map(([k, l, I]) => <button key={k} onClick={() => navigateTo(k)} className={`py-3 flex flex-col items-center gap-1 text-[10px] font-semibold ${tab === k ? "app-tab-active" : "text-zinc-500"}`}><I size={20} />{l}</button>)}
       </nav>
       {account && <AccountModal user={user} profile={profile} onClose={() => setAccount(false)} />}
       {drawer && rows.find((r) => r.uid === drawer) && <ProfileDrawer row={rows.find((r) => r.uid === drawer)} workouts={workouts} onClose={() => setDrawer(null)} />}
