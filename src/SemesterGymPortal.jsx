@@ -176,6 +176,62 @@ const e1rm = (w, r, bw) => { const e = bw ? 70 + (+w || 0) : +w || 0; return r <
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : "0");
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 const clockTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+
+// FitNotes exports one row per set. Convert the CSV into the app's workout schema.
+function parseCSVRows(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === "," && !quoted) { row.push(cell); cell = ""; }
+    else if ((ch === "\n" || ch === "\r") && !quoted) {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); if (row.some((v) => String(v).trim())) rows.push(row);
+      row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell.length || row.length) { row.push(cell); if (row.some((v) => String(v).trim())) rows.push(row); }
+  return rows;
+}
+function parseFitNotesSessions(csvText, fromDate = "2026-12-01") {
+  const rows = parseCSVRows(csvText);
+  if (rows.length < 2) throw new Error("The CSV appears to be empty.");
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const col = (name) => headers.indexOf(name.toLowerCase());
+  const dateI = col("Date"), exerciseI = col("Exercise"), categoryI = col("Category");
+  const weightI = col("Weight"), unitI = col("Weight Unit"), repsI = col("Reps");
+  if ([dateI, exerciseI, weightI, repsI].some((i) => i < 0)) throw new Error("This doesn't look like a FitNotes export. Required columns: Date, Exercise, Weight and Reps.");
+  const grouped = new Map();
+  rows.slice(1).forEach((r) => {
+    const date = (r[dateI] || "").trim();
+    const name = (r[exerciseI] || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < fromDate || !name) return;
+    const category = categoryI >= 0 ? (r[categoryI] || "Other").trim() || "Other" : "Other";
+    const unit = unitI >= 0 ? (r[unitI] || "kgs").trim().toLowerCase() : "kgs";
+    let weight = Number((r[weightI] || "0").trim().replace(",", "."));
+    if (!Number.isFinite(weight)) weight = 0;
+    if (unit === "lbs" || unit === "lb") weight *= 0.45359237;
+    const reps = Math.max(0, Number((r[repsI] || "0").trim()) || 0);
+    if (!grouped.has(date)) grouped.set(date, new Map());
+    const byExercise = grouped.get(date);
+    if (!byExercise.has(name)) byExercise.set(name, { name, category, bw: false, skipped: false, sets: [] });
+    byExercise.get(name).sets.push({ w: Math.round(weight * 100) / 100, r: reps, done: true, pr: false });
+  });
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, byExercise]) => {
+    const exercises = [...byExercise.values()];
+    const categories = [...new Set(exercises.map((e) => e.category).filter(Boolean))];
+    const split = categories.includes("Legs") ? "Legs" : categories.includes("Back") ? "Pull" : categories.includes("Chest") ? "Push" : "Upper";
+    const volume = exercises.reduce((sum, e) => sum + e.sets.reduce((v, st) => v + st.w * st.r, 0), 0);
+    return {
+      uid: null, date, title: categories.join(" + ") || "Imported workout", split,
+      intensity: "Moderate", note: "Imported from FitNotes CSV. Original workout time and duration were not included in the export.",
+      duration: 0, durationSeconds: 0, startedAt: null, endedAt: null, startClock: null, endClock: null,
+      exercises, prs: 0, volume, importedFrom: "FitNotes",
+    };
+  });
+}
 const defaultEnd = () => { const n = new Date(); let y = n.getFullYear(); if (iso(n) > `${y}-05-10`) y++; return `${y}-05-10`; };
 
 function liftPeaks(workouts, baselines = {}) {
@@ -881,8 +937,9 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
 }
 
 /* ---------- Calendar tab ---------- */
-function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onProfile, onEdit, onDelete }) {
+function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onProfile, onEdit, onDelete, onImport }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [m, setM] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
   const [scope, setScope] = useState("me"), [sel, setSel] = useState(today());
   const ym = iso(m).slice(0, 7);
@@ -919,18 +976,60 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
         })}
       </div>
       <Card>
-        <div className="flex items-center mb-3"><b>{sel}</b><Primary className="ml-auto !py-1.5" onClick={() => onDeploy(sel)}>Quick-deploy for this date</Primary></div>
+        <div className="flex flex-wrap items-center gap-2 mb-3"><b>{sel}</b><button className="ml-auto text-xs rounded-lg px-3 py-2 border border-emerald-400/30 text-emerald-200 bg-emerald-400/10 font-semibold" onClick={() => setImportOpen(true)}>Import FitNotes CSV</button><Primary className="!py-1.5" onClick={() => onDeploy(sel)}>Quick-deploy for this date</Primary></div>
         {workouts.filter((w) => w.date === sel).map((w) => (
           <div key={w.id} className="border-t border-zinc-800 py-2 text-sm"><button className="flex items-center gap-2" onClick={() => onProfile(w.uid)}><Avatar p={profiles[w.uid]} size="w-6 h-6" text="text-xs" /><b>{profiles[w.uid]?.name}</b></button>
-            <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.duration}min{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''} · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
+            <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.importedFrom ? "duration unavailable" : `${w.duration}min`}{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''}{w.importedFrom ? " · FitNotes import" : ""} · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
               {w.uid === uid && <><button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-semibold"><Pencil size={12} /> Edit</button>{deleteTarget === w.id ? <><button onClick={async () => { await onDelete(w); setDeleteTarget(null); }} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold"><Trash2 size={12} /> Confirm</button><button onClick={() => setDeleteTarget(null)} className="text-xs text-zinc-400 px-1">Cancel</button></> : <button onClick={() => setDeleteTarget(w.id)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 font-semibold"><Trash2 size={12} /> Delete</button>}</>}</div>
             <div className="text-xs text-zinc-400">{w.exercises.map((e) => e.name).join(", ")}</div>{w.note && <div className="text-xs italic text-zinc-500">"{w.note}"</div>}</div>
         ))}
         {!workouts.some((w) => w.date === sel) && <p className="text-sm text-zinc-500">No workouts logged this day.</p>}
         <div className="flex flex-wrap gap-2 mt-2">{templates.slice(0, 4).map((t) => <button key={t.id} onClick={() => onDeploy(sel)} className="text-xs px-2 py-1 rounded-full bg-zinc-800">{t.name}</button>)}</div>
       </Card>
+      {importOpen && <FitNotesImportModal uid={uid} workouts={workouts} onClose={() => setImportOpen(false)} onImport={onImport} />}
     </div>
   );
+}
+
+function FitNotesImportModal({ uid, workouts, onClose, onImport }) {
+  const [sessions, setSessions] = useState(null);
+  const [fileName, setFileName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const existingDates = new Set(workouts.filter((w) => w.uid === uid).map((w) => w.date));
+  const available = (sessions || []).filter((s) => !existingDates.has(s.date));
+  const skipped = (sessions || []).filter((s) => existingDates.has(s.date));
+  const readFile = async (file) => {
+    if (!file) return;
+    setError(""); setResult(null); setSessions(null); setFileName(file.name);
+    try {
+      const parsed = parseFitNotesSessions(await file.text(), "2026-12-01");
+      if (!parsed.length) throw new Error("No sessions dated December 2026 or later were found in this CSV.");
+      setSessions(parsed);
+    } catch (e) { setError(e.message || "Could not read this CSV."); }
+  };
+  const importNow = async () => {
+    if (!available.length) return;
+    setBusy(true); setError("");
+    try { const r = await onImport(available); setResult(r); }
+    catch (e) { setError(e.message || "Import failed. Please try again."); }
+    finally { setBusy(false); }
+  };
+  return <Modal title="Import FitNotes history" onClose={onClose}>
+    <div className="space-y-4">
+      <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[.06] p-3 text-xs text-emerald-100">Importing into your currently signed-in Sieben profile. Only sessions from <b>December 2026 onward</b> are included.</div>
+      <label className="block rounded-xl border border-dashed border-zinc-600 p-4 text-center cursor-pointer hover:border-emerald-400/60"><input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => readFile(e.target.files?.[0])}/><span className="text-sm font-bold text-emerald-200">Choose FitNotes CSV</span><span className="block text-xs text-zinc-500 mt-1">{fileName || "Select the export file from your device"}</span></label>
+      {error && <p className="text-sm text-rose-300">{error}</p>}
+      {sessions && <>
+        <div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-zinc-800 p-2"><b className="block text-xl">{sessions.length}</b><span className="text-[10px] text-zinc-400">Sessions found</span></div><div className="rounded-lg bg-zinc-800 p-2"><b className="block text-xl text-emerald-300">{available.length}</b><span className="text-[10px] text-zinc-400">Ready to import</span></div><div className="rounded-lg bg-zinc-800 p-2"><b className="block text-xl text-amber-300">{skipped.length}</b><span className="text-[10px] text-zinc-400">Already logged</span></div></div>
+        <div className="max-h-64 overflow-y-auto space-y-2">{sessions.map((s) => <div key={s.date} className="rounded-xl bg-zinc-900 border border-white/5 p-3"><div className="flex items-center justify-between gap-2"><b className="text-sm">{s.date}</b><span className={`text-[10px] font-bold ${existingDates.has(s.date) ? "text-amber-300" : "text-emerald-300"}`}>{existingDates.has(s.date) ? "SKIP · DATE EXISTS" : "READY"}</span></div><p className="text-xs text-zinc-300 mt-1">{s.title}</p><p className="text-[11px] text-zinc-500 mt-1">{s.exercises.length} exercises · {s.exercises.reduce((n, e) => n + e.sets.length, 0)} sets</p></div>)}</div>
+        <p className="text-[11px] text-zinc-500">Weights are stored in kg. Imported sessions are marked complete; the CSV does not provide start/end times or workout duration, so those remain blank. Existing workouts on the same date will not be overwritten.</p>
+      </>}
+      {result && <div className="rounded-xl bg-emerald-400/10 border border-emerald-400/25 p-3 text-sm text-emerald-200">Imported {result.imported} session(s). {result.skipped} date(s) were skipped because a workout already existed.</div>}
+      <div className="flex gap-2"><button className="flex-1 rounded-xl bg-zinc-800 py-2.5 text-sm" onClick={onClose}>Close</button><Primary className="flex-1" disabled={!available.length || busy} onClick={importNow}>{busy ? "Importing…" : `Import ${available.length} session${available.length === 1 ? "" : "s"}`}</Primary></div>
+    </div>
+  </Modal>;
 }
 
 /* ---------- Leaderboard ---------- */
@@ -1147,7 +1246,24 @@ export default function SemesterGymPortal() {
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
         {workoutTabMounted && <div style={{ display: tab === "activeWorkout" ? "block" : "none" }}><WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} pauseRequest={pauseRequest} onPauseChange={setWorkoutPaused} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => { setEditWorkout(null); setWorkoutPaused(false); }} /></div>}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} customExercises={customExercises} onDeploy={deploy} />}
-        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onEdit={(w) => { setWorkoutTabMounted(true); setWorkoutPaused(false); setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
+        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onImport={async (sessions) => {
+          const current = await getDocs(query(pub("workouts"), where("uid", "==", user.uid)));
+          const dates = new Set(current.docs.map((d) => d.data().date));
+          let imported = 0, skipped = 0;
+          for (const session of sessions) {
+            if (dates.has(session.date)) { skipped++; continue; }
+            const workoutRef = doc(pub("workouts"), `${user.uid}_${session.date}`);
+            const payload = { ...session, uid: user.uid, createdAt: Date.now(), reactions: {}, importedFrom: "FitNotes", importedAt: Date.now() };
+            const didImport = await runTransaction(db, async (tx) => {
+              const existing = await tx.get(workoutRef);
+              if (existing.exists()) return false;
+              tx.set(workoutRef, payload);
+              return true;
+            });
+            if (didImport) { imported++; dates.add(session.date); } else skipped++;
+          }
+          return { imported, skipped };
+        }} onEdit={(w) => { setWorkoutTabMounted(true); setWorkoutPaused(false); setEditWorkout(w); setDeployTemplate(null); setFreestyleStart(false); setDeployDate(w.date); setTab("activeWorkout"); }} />}
         {tab === "board" && <LeaderboardTab uid={user.uid} rows={rows} end={end} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "feed" && <FeedTab uid={user.uid} workouts={workouts} profiles={profiles} crown={crown} onProfile={(id) => setDrawer(id)} />}
         {tab === "stats" && <StatsTab me={me} rows={rows} />}
