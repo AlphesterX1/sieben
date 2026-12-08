@@ -56,12 +56,23 @@ const APP_STYLES = `
   .app-stat-value { font-size:clamp(22px,3vw,30px); line-height:1; font-weight:900; letter-spacing:-.05em; color:#eaf5ec; }
   .app-divider { border-color:rgba(136,170,143,.13); }
   .app-exercise { background:#111a13; border:1px solid rgba(136,170,143,.13); border-radius:15px; overflow:hidden; }
-  @keyframes exercise-slam { 0%{transform:translateY(0) scale(1);filter:brightness(1)} 24%{transform:translateY(-15px) scale(1.025);filter:brightness(1.28)} 58%{transform:translateY(5px) scale(.985);filter:brightness(1.15)} 78%{transform:translateY(-2px) scale(1.008)} 100%{transform:translateY(0) scale(1)} }
-  @keyframes set-log-pop { 0%{transform:scale(1)} 35%{transform:scale(1.16);filter:brightness(1.6)} 70%{transform:scale(.94)} 100%{transform:scale(1)} }
-  .app-exercise.exercise-complete { animation:exercise-slam .62s cubic-bezier(.16,1,.3,1); border-color:rgba(74,222,128,.82); box-shadow:0 0 0 1px rgba(74,222,128,.2),0 0 30px rgba(34,197,94,.34),inset 0 0 24px rgba(34,197,94,.08); }
+  /* Set logging: anticipation (compress), decisive snap, then a one-second light sweep. */
+  @keyframes set-log-tension-snap { 0%{transform:scale(1);filter:brightness(1)} 22%{transform:scale(.91);filter:brightness(.82)} 43%{transform:scale(1.13);filter:brightness(1.9)} 66%{transform:scale(.97);filter:brightness(1.35)} 82%{transform:scale(1.025)} 100%{transform:scale(1);filter:brightness(1)} }
+  @keyframes strip-glow-sweep { 0%{transform:translateX(-125%);opacity:0} 12%{opacity:1} 78%{opacity:.9} 100%{transform:translateX(125%);opacity:0} }
+  @keyframes exercise-slam { 0%{transform:translateY(0) scale(1);filter:brightness(1)} 18%{transform:translateY(3px) scale(.985)} 38%{transform:translateY(-16px) scale(1.025);filter:brightness(1.35)} 62%{transform:translateY(6px) scale(.985);filter:brightness(1.55)} 80%{transform:translateY(-2px) scale(1.008)} 100%{transform:translateY(0) scale(1)} }
+  .app-exercise { position:relative; }
+  .app-exercise.exercise-complete { border-color:rgba(74,222,128,.82); box-shadow:0 0 0 1px rgba(74,222,128,.2),0 0 30px rgba(34,197,94,.34),inset 0 0 24px rgba(34,197,94,.08); }
   .app-exercise.exercise-complete-pr { border-color:rgba(250,204,21,.95); box-shadow:0 0 0 1px rgba(250,204,21,.24),0 0 34px rgba(250,204,21,.4),inset 0 0 24px rgba(250,204,21,.1); }
-  .set-log-success { animation:set-log-pop .32s cubic-bezier(.16,1,.3,1); }
-  @media (prefers-reduced-motion:reduce){.app-exercise.exercise-complete,.set-log-success{animation-duration:.01ms!important}}
+  .exercise-feedback { animation:exercise-slam .78s cubic-bezier(.16,1,.3,1); }
+  .app-exercise.exercise-complete::after { content:""; pointer-events:none; position:absolute; z-index:3; inset:0; transform:translateX(-125%); background:linear-gradient(105deg,transparent 0%,rgba(220,255,229,.02) 32%,rgba(220,255,229,.24) 48%,rgba(220,255,229,.06) 62%,transparent 100%); }
+  .app-exercise.exercise-feedback::after { animation:strip-glow-sweep 1s cubic-bezier(.16,.7,.25,1) both; }
+  .app-exercise.exercise-complete-pr.exercise-feedback::after { background:linear-gradient(105deg,transparent 0%,rgba(255,250,205,.02) 32%,rgba(255,239,140,.38) 48%,rgba(255,239,140,.08) 62%,transparent 100%); }
+  .app-set-row { position:relative; isolation:isolate; overflow:hidden; border-radius:9px; }
+  .app-set-row > * { position:relative; z-index:1; }
+  .app-set-row::after { content:""; pointer-events:none; position:absolute; z-index:2; inset:0; transform:translateX(-125%); background:linear-gradient(100deg,transparent 0%,rgba(220,255,229,.02) 35%,rgba(134,239,172,.28) 50%,rgba(220,255,229,.05) 65%,transparent 100%); }
+  .app-set-row.set-row-feedback::after { animation:strip-glow-sweep 1s cubic-bezier(.16,.7,.25,1) both; }
+  .set-log-success { animation:set-log-tension-snap .46s cubic-bezier(.16,1,.3,1); }
+  @media (prefers-reduced-motion:reduce){.exercise-feedback,.set-log-success,.app-set-row.set-row-feedback::after{animation-duration:.01ms!important}}
   .app-set-head { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; color:#84988a; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:0 8px 8px; }
   .app-set-row { display:grid; grid-template-columns:42px minmax(68px,1fr) minmax(58px,1fr) 78px; gap:8px; align-items:center; padding:7px 8px; border-top:1px solid rgba(136,170,143,.10); }
   .app-set-number { width:28px;height:28px;border-radius:9px;background:#1b2b20;color:#a9c4ae;display:grid;place-items:center;font-size:11px;font-weight:800; }
@@ -376,6 +387,8 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
   const [wrap, setWrap] = useState(false);
   const [celebration, setCelebration] = useState(null);
   const [exercisePicker, setExercisePicker] = useState(false);
+  const [setFeedback, setSetFeedback] = useState({});
+  const [exerciseFeedback, setExerciseFeedback] = useState({});
   useEffect(() => { if (initialDate) setDate(initialDate); }, [initialDate]);
   useEffect(() => {
     if (!session || editingId || !session.startedAt || session.endedAt || session.pausedAt) return;
@@ -459,6 +472,20 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     }) });
     return { ...s, exercises: exs };
   });
+  const logSet = (ei, si, currentSet) => {
+    const exercise = session?.exercises?.[ei];
+    if (!exercise) return;
+    const nextDone = !currentSet.done;
+    const setKey = `${ei}-${si}`;
+    setSetFeedback((old) => ({ ...old, [setKey]: (old[setKey] || 0) + 1 }));
+    if (nextDone && exercise.sets.every((st, index) => index === si || st.done)) {
+      const historicalBest = histBest(exercise.name);
+      const isNewPR = historicalBest > 0 && (+currentSet.w || 0) > historicalBest;
+      const hasPR = isNewPR || exercise.sets.some((st) => st.pr);
+      setExerciseFeedback((old) => ({ ...old, [ei]: { count: (old[ei]?.count || 0) + 1, pr: hasPR } }));
+    }
+    upd(ei, si, { done: nextDone });
+  };
   const setEx = (ei, patch) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, ...patch } : e)) }));
   const addSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => { if (i !== ei) return e; const l = e.sets[e.sets.length - 1] || { w: 20, r: 8 }; return { ...e, sets: [...e.sets, { w: l.w, r: l.r, done: false, pr: false }] }; }) }));
   const delSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, sets: e.sets.slice(0, -1) } : e)) }));
@@ -578,18 +605,18 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         const exerciseComplete = !e.skipped && e.sets.length > 0 && e.sets.every((st) => st.done);
         const exerciseHasPR = exerciseComplete && e.sets.some((st) => st.pr);
         return (
-        <div key={ei} className={`app-exercise ${e.skipped ? "opacity-45" : ""} ${exerciseComplete ? `exercise-complete ${exerciseHasPR ? "exercise-complete-pr" : ""}` : ""}`}>
+        <div key={`${ei}-${exerciseFeedback[ei]?.count || 0}`} className={`app-exercise ${e.skipped ? "opacity-45" : ""} ${exerciseComplete ? `exercise-complete ${exerciseHasPR ? "exercise-complete-pr" : ""}` : ""} ${exerciseFeedback[ei]?.count ? `exercise-feedback ${exerciseFeedback[ei].pr ? "exercise-complete-pr" : ""}` : ""}`}>
           <div className="p-4 pb-3"><div className="flex flex-wrap items-center gap-2 mb-1"><b className="flex-1 min-w-[8rem] text-base">{e.name}</b>
             <button onClick={() => setEx(ei, { bw: !e.bw })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.bw ? "Bodyweight ✓" : "BW?"}</button>
             <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button></div>
           <p className="text-xs text-amber-300 mt-2">Best: {histBest(e.name) > 0 ? `${fmt(histBest(e.name))} kg` : "No PR yet"}<span className="text-white/30"> · </span><span className="text-zinc-500">Previous: {prevSets.length ? prevSets.map((x)=>`${x.w}×${x.r}`).join(' / ') : '—'}</span></p></div>
           {!e.skipped && <div className="px-3 pb-3"><div className="app-set-head"><span>Set</span><span>kg</span><span>Reps</span><span className="text-right">Done</span></div>
             {e.sets.map((s, si) => (
-              <div key={si} className="app-set-row">
+              <div key={`${si}-${setFeedback[`${ei}-${si}`] || 0}`} className={`app-set-row ${setFeedback[`${ei}-${si}`] ? "set-row-feedback" : ""}`}>
                 <span className="app-set-number">{si + 1}</span>
                 <div className="app-stepper app-weight-control"><button aria-label="Decrease weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.max(0, Math.round(((+s.w || 0) - 0.5) * 10) / 10) })}><Minus size={11}/></button><input aria-label={`Set ${si+1} weight`} type="number" inputMode="decimal" step="0.5" value={s.w} onChange={(ev)=>upd(ei,si,{w:+ev.target.value})}/><button aria-label="Increase weight by 0.5 kg" onClick={() => upd(ei, si, { w: Math.round(((+s.w || 0) + 0.5) * 10) / 10 })}><Plus size={11}/></button></div>
                 <div className="app-stepper"><input aria-label={`Set ${si+1} reps`} type="number" inputMode="numeric" value={s.r} onChange={(ev)=>upd(ei,si,{r:+ev.target.value})}/></div>
-                <button onClick={() => upd(ei, si, { done: !s.done })} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done set-log-success" : "bg-[#101810] text-[#86efac] border border-[#245b37]"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
+                <button onClick={() => logSet(ei, si, s)} className={`h-9 rounded-lg flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done set-log-success" : "bg-[#101810] text-[#86efac] border border-[#245b37]"}`}><Check size={14}/>{s.done ? "Done" : "Log"}</button>
                 {s.pr && <span className="col-span-4 text-[10px] text-amber-300 font-bold pl-1">★ NEW PERSONAL RECORD</span>}
               </div>
             ))}
