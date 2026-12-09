@@ -243,9 +243,14 @@ function liftPeaks(workouts, baselines = {}) {
     }));
   return series;
 }
-function computeStats(uid, profile, all) {
+function computeStats(uid, profile, all, allRestDays = []) {
   const mine = all.filter((w) => w.uid === uid);
-  const dates = new Set(mine.map((w) => w.date));
+  const workoutDates = new Set(mine.map((w) => w.date));
+  const myRestDays = allRestDays.filter((r) => r.uid === uid && !workoutDates.has(r.date));
+  const restDates = new Set(myRestDays.map((r) => r.date));
+  // Only a single rest day may occur consecutively. Ignore legacy/invalid adjacent rest-day entries.
+  const validRestDates = new Set([...restDates].filter((date) => !restDates.has(addDays(date, -1)) && !restDates.has(addDays(date, 1))));
+  const dates = new Set([...workoutDates, ...validRestDates]);
   let streak = 0, d = today();
   if (!dates.has(d)) d = addDays(d, -1);
   while (dates.has(d)) { streak++; d = addDays(d, -1); }
@@ -260,7 +265,8 @@ function computeStats(uid, profile, all) {
   const total = mine.length;
   const consistency = 10 * total + 4 * streak + (total >= (profile?.weeklyGoal || 3) ? 15 : 0);
   const growthScore = 5 * growth + 12 * prs;
-  return { uid, profile, total, streak, growth, prs, consistency, growthScore, score: consistency + growthScore, series, dates };
+  // Growth points remain visible as a separate stat; leaderboard rank is consistency-only.
+  return { uid, profile, total, streak, growth, prs, consistency, growthScore, score: consistency, series, dates, restDates: validRestDates };
 }
 
 /* ---------- Small UI pieces ---------- */
@@ -693,7 +699,7 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
     const distance = 130 + (i % 5) * 28;
     return { i, sx: `${Math.cos(angle) * distance}px`, sy: `${Math.sin(angle) * distance}px`, delay: `${(i % 11) * 22}ms` };
   });
-  const board = [...leaderboardRows].sort((a, b) => b.score - a.score);
+  const board = [...leaderboardRows].sort((a, b) => b.consistency - a.consistency);
   const myRow = board.find((r) => r.uid === summary.uid);
   return (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#07843f] text-[#061b0e] workout-success-screen">
@@ -728,12 +734,12 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
           </div>
         </div>
         <div className="w-full max-w-3xl mt-5 rounded-3xl bg-[#071b0e] text-white border border-white/15 shadow-2xl p-4 sm:p-6 workout-success-board">
-          <div className="flex items-end justify-between gap-3 mb-4"><div><p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black">Live leaderboard</p><h3 className="text-xl sm:text-2xl font-black mt-1">Your points, your climb.</h3></div><div className="text-right"><div className="text-2xl font-black text-emerald-300">{fmt(myRow?.score || 0)}</div><p className="text-[10px] text-white/50">your current points</p></div></div>
+          <div className="flex items-end justify-between gap-3 mb-4"><div><p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black">Live leaderboard</p><h3 className="text-xl sm:text-2xl font-black mt-1">Your points, your climb.</h3></div><div className="text-right"><div className="text-2xl font-black text-emerald-300">{fmt(myRow?.consistency || 0)}</div><p className="text-[10px] text-white/50">your current points</p></div></div>
           {board.length ? <div className="h-64 sm:h-80 w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={board} margin={{ top: 12, right: 8, left: -18, bottom: 8 }}>
             <XAxis dataKey="profile.name" tick={{ fill: "#c4d9ca", fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={48} />
             <YAxis tick={{ fill: "#9bb4a2", fontSize: 10 }} />
-            <Tooltip contentStyle={{ background: "#102b19", border: "1px solid #28613a", borderRadius: 12, color: "#fff" }} formatter={(v) => [`${fmt(v)} pts`, "Score"]} labelFormatter={(label) => label} />
-            <Bar dataKey="score" radius={[7, 7, 0, 0]} animationDuration={1800} animationEasing="ease-out">
+            <Tooltip contentStyle={{ background: "#102b19", border: "1px solid #28613a", borderRadius: 12, color: "#fff" }} formatter={(v) => [`${fmt(v)} pts`, "Consistency"]} labelFormatter={(label) => label} />
+            <Bar dataKey="consistency" radius={[7, 7, 0, 0]} animationDuration={1800} animationEasing="ease-out">
               {board.map((r) => <Cell key={r.uid} fill={r.uid === summary.uid ? "#86efac" : "#287a48"} stroke={r.uid === summary.uid ? "#eaffef" : "none"} strokeWidth={2} />)}
             </Bar>
           </BarChart></ResponsiveContainer></div> : <p className="text-sm text-white/55">Leaderboard scores will appear here once profiles are available.</p>}
@@ -800,9 +806,9 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
   const [chooseStart, setChooseStart] = useState(false);
   const mine = workouts.filter((w) => w.uid === me.uid).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
   const last = mine[0];
-  const ranked = [...rows].sort((a, b) => b.score - a.score);
+  const ranked = [...rows].sort((a, b) => b.consistency - a.consistency);
   const rank = Math.max(1, ranked.findIndex((r) => r.uid === me.uid) + 1);
-  const isLeader = rank === 1 && (me.score || 0) > 0;
+  const isLeader = rank === 1 && (me.consistency || 0) > 0;
   const displayDate = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const startFreestyle = () => { setChooseStart(false); onDeploy(null, startDate); };
   const startTemplate = (t) => { setChooseStart(false); onDeploy(t, startDate); };
@@ -937,7 +943,7 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
 }
 
 /* ---------- Calendar tab ---------- */
-function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onProfile, onEdit, onDelete, onImport }) {
+function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, onDeploy, onProfile, onEdit, onDelete, onImport, onLogRestDay, onDeleteRestDay }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [m, setM] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
@@ -945,14 +951,19 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
   const ym = iso(m).slice(0, 7);
   const inMonth = workouts.filter((w) => w.date.startsWith(ym));
   const mine = inMonth.filter((w) => w.uid === uid);
-  const st = useMemo(() => computeStats(uid, profiles[uid], workouts), [uid, profiles, workouts]);
+  const st = useMemo(() => computeStats(uid, profiles[uid], workouts, restDays), [uid, profiles, workouts, restDays]);
   const first = m.getDay(), n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
   const cells = [...Array(first).fill(null), ...Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`)];
   const goalN = 4 * goal;
+  const myRestInMonth = restDays.filter((r) => r.uid === uid && r.date.startsWith(ym));
+  const selectedRestDay = restDays.find((r) => r.uid === uid && r.date === sel);
+  const selectedHasWorkout = workouts.some((w) => w.uid === uid && w.date === sel);
+  const adjacentRestDay = restDays.some((r) => r.uid === uid && (r.date === addDays(sel, -1) || r.date === addDays(sel, 1)));
+  const canLogRestDay = sel <= today() && !selectedHasWorkout && !selectedRestDay && !adjacentRestDay;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {[["This month", mine.length, "text-emerald-400"], ["Streak", st.streak, "text-amber-400"], ["PRs", mine.reduce((a, w) => a + (w.prs || 0), 0), "text-cyan-400"]].map(([l, v, c]) => <Card key={l}><div className={`text-2xl font-black ${c}`}>{v}</div><div className="text-xs text-zinc-400">{l}</div></Card>)}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        {[["This month", mine.length, "text-emerald-400"], ["Rest days", myRestInMonth.length, "text-sky-300"], ["Streak", st.streak, "text-amber-400"], ["PRs", mine.reduce((a, w) => a + (w.prs || 0), 0), "text-cyan-400"]].map(([l, v, c]) => <Card key={l}><div className={`text-2xl font-black ${c}`}>{v}</div><div className="text-xs text-zinc-400">{l}</div></Card>)}
       </div>
       <div><div className="flex justify-between text-xs text-zinc-400 mb-1"><span>Monthly goal</span><span>{mine.length}/{goalN}</span></div>
         <div className="h-2 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-emerald-400" style={{ width: `${Math.min(100, (mine.length / goalN) * 100)}%` }} /></div></div>
@@ -966,10 +977,11 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
         {cells.map((d, i) => {
           if (!d) return <div key={i} />;
           const ws = inMonth.filter((w) => w.date === d && (scope === "squad" || w.uid === uid));
+          const isRestDay = scope === "me" && restDays.some((r) => r.uid === uid && r.date === d);
           return (
-            <button key={d} onClick={() => setSel(d)} className={`aspect-square rounded-lg p-1 flex flex-col items-center justify-between text-xs ${sel === d ? "ring-2 ring-emerald-400" : ""} ${d === today() ? "bg-zinc-800" : "bg-zinc-900"} ${scope === "me" && ws.length ? "!bg-emerald-400/20" : ""}`}>
+            <button key={d} onClick={() => setSel(d)} className={`aspect-square rounded-lg p-1 flex flex-col items-center justify-between text-xs ${sel === d ? "ring-2 ring-emerald-400" : ""} ${d === today() ? "bg-zinc-800" : "bg-zinc-900"} ${scope === "me" && ws.length ? "!bg-emerald-400/20" : ""} ${isRestDay ? "!bg-sky-400/15" : ""}`}>
               <span className="text-zinc-300">{+d.slice(8)}</span>
-              {scope === "me" ? (ws[0] && <span className="text-[9px] text-emerald-400 leading-none truncate max-w-full">{ws[0].split}{ws.some((w) => w.prs) && "★"}</span>)
+              {scope === "me" ? (ws[0] ? <span className="text-[9px] text-emerald-400 leading-none truncate max-w-full">{ws[0].split}{ws.some((w) => w.prs) && "★"}</span> : isRestDay ? <span className="text-[9px] text-sky-300 leading-none">REST</span> : null)
                 : <div className="flex flex-wrap justify-center gap-px">{[...new Set(ws.map((w) => w.uid))].slice(0, 4).map((u) => <span key={u} className="text-[9px]">{profiles[u]?.emoji}</span>)}</div>}
             </button>
           );
@@ -977,13 +989,19 @@ function CalendarTab({ uid, workouts, profiles, templates, goal, onDeploy, onPro
       </div>
       <Card>
         <div className="flex flex-wrap items-center gap-2 mb-3"><b>{sel}</b><button className="ml-auto text-xs rounded-lg px-3 py-2 border border-emerald-400/30 text-emerald-200 bg-emerald-400/10 font-semibold" onClick={() => setImportOpen(true)}>Import FitNotes CSV</button><Primary className="!py-1.5" onClick={() => onDeploy(sel)}>Quick-deploy for this date</Primary></div>
+        {scope === "me" && <div className="mb-3 flex flex-wrap items-center gap-2">
+          {selectedRestDay ? <><span className="text-xs rounded-lg px-3 py-2 bg-sky-400/10 border border-sky-300/25 text-sky-200 font-semibold">✓ Rest day logged</span><button className="text-xs text-rose-300 px-2 py-2" onClick={() => onDeleteRestDay(selectedRestDay)}>Remove rest day</button></>
+            : <button disabled={!canLogRestDay} title={adjacentRestDay ? "Only one rest day in a row is allowed" : selectedHasWorkout ? "A workout is already logged for this date" : sel > today() ? "Future rest days cannot be logged" : ""} onClick={() => onLogRestDay(sel)} className="text-xs rounded-lg px-3 py-2 border border-sky-300/25 bg-sky-400/10 text-sky-200 font-semibold disabled:opacity-35 disabled:cursor-not-allowed">Log rest day</button>}
+          <span className="text-[10px] text-zinc-500">One consecutive rest day maximum. It keeps your streak alive.</span>
+        </div>}
         {workouts.filter((w) => w.date === sel).map((w) => (
           <div key={w.id} className="border-t border-zinc-800 py-2 text-sm"><button className="flex items-center gap-2" onClick={() => onProfile(w.uid)}><Avatar p={profiles[w.uid]} size="w-6 h-6" text="text-xs" /><b>{profiles[w.uid]?.name}</b></button>
             <div className="flex items-center gap-2"><div className="text-zinc-300 flex-1">{w.title} · {w.importedFrom ? "duration unavailable" : `${w.duration}min`}{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ''}{w.importedFrom ? " · FitNotes import" : ""} · {w.intensity}{w.prs > 0 && <span className="text-amber-400"> · {w.prs} PR ★</span>}</div>
               {w.uid === uid && <><button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-semibold"><Pencil size={12} /> Edit</button>{deleteTarget === w.id ? <><button onClick={async () => { await onDelete(w); setDeleteTarget(null); }} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold"><Trash2 size={12} /> Confirm</button><button onClick={() => setDeleteTarget(null)} className="text-xs text-zinc-400 px-1">Cancel</button></> : <button onClick={() => setDeleteTarget(w.id)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 font-semibold"><Trash2 size={12} /> Delete</button>}</>}</div>
             <div className="text-xs text-zinc-400">{w.exercises.map((e) => e.name).join(", ")}</div>{w.note && <div className="text-xs italic text-zinc-500">"{w.note}"</div>}</div>
         ))}
-        {!workouts.some((w) => w.date === sel) && <p className="text-sm text-zinc-500">No workouts logged this day.</p>}
+        {selectedRestDay && <div className="border-t border-sky-300/15 py-3 text-sm text-sky-200">☾ Rest day · counts toward your consistency streak</div>}
+        {!workouts.some((w) => w.date === sel) && !selectedRestDay && <p className="text-sm text-zinc-500">No workouts logged this day.</p>}
         <div className="flex flex-wrap gap-2 mt-2">{templates.slice(0, 4).map((t) => <button key={t.id} onClick={() => onDeploy(sel)} className="text-xs px-2 py-1 rounded-full bg-zinc-800">{t.name}</button>)}</div>
       </Card>
       {importOpen && <FitNotesImportModal uid={uid} workouts={workouts} onClose={() => setImportOpen(false)} onImport={onImport} />}
@@ -1034,7 +1052,7 @@ function FitNotesImportModal({ uid, workouts, onClose, onImport }) {
 
 /* ---------- Leaderboard ---------- */
 function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
-  const [view, setView] = useState("score"), [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(false), [draft, setDraft] = useState("");
   const iAmKing = crown.uid === uid;
   const king = rows.find((r) => r.uid === crown.uid);
@@ -1042,8 +1060,7 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
     await setDoc(doc(pub("settings"), "champion"), { uid, title: draft.trim().slice(0, 40) });
     setEditTitle(false);
   };
-  const key = { score: "score", cons: "consistency", growth: "growthScore" }[view];
-  const sorted = [...rows].sort((a, b) => b[key] - a[key]);
+  const sorted = [...rows].sort((a, b) => b.consistency - a.consistency);
   const days = Math.ceil((new Date(end + "T23:59:59") - new Date()) / 86400000);
   return (
     <div className="space-y-4">
@@ -1055,36 +1072,27 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
       </Card>
       {king && (
         <Card className="text-center !border-amber-400/60">
-          <div className="text-xs text-amber-400">👑 Reigning champion</div>
+          <div className="text-xs text-amber-400">👑 Reigning consistency champion</div>
           <div className="font-black text-xl">{king.profile?.name}</div>
           {crown.title && <div className="text-amber-300 italic">"{crown.title}"</div>}
-          {iAmKing && !editTitle && (
-            <button className="text-xs underline text-zinc-400 mt-1" onClick={() => { setDraft(crown.title); setEditTitle(true); }}>
-              {crown.title ? "Change your title" : "Set your title"}
-            </button>
-          )}
-          {iAmKing && editTitle && (
-            <div className="flex gap-2 mt-2">
-              <Input className="flex-1" maxLength={40} placeholder="e.g. Iron Warden of Room 12" value={draft} onChange={(e) => setDraft(e.target.value)} />
-              <Primary onClick={saveTitle}>Save</Primary>
-            </div>
-          )}
-          {iAmKing && <p className="text-[11px] text-zinc-500 mt-1">Your title resets if someone takes #1.</p>}
+          {iAmKing && !editTitle && <button className="text-xs underline text-zinc-400 mt-1" onClick={() => { setDraft(crown.title); setEditTitle(true); }}>{crown.title ? "Change your title" : "Set your title"}</button>}
+          {iAmKing && editTitle && <div className="flex gap-2 mt-2"><Input className="flex-1" maxLength={40} placeholder="e.g. Iron Warden of Room 12" value={draft} onChange={(e) => setDraft(e.target.value)} /><Primary onClick={saveTitle}>Save</Primary></div>}
+          {iAmKing && <p className="text-[11px] text-zinc-500 mt-1">The crown goes to whoever has the highest consistency points.</p>}
         </Card>
       )}
-      <div className="flex gap-2">{[["score", "Overall"], ["cons", "Most consistent"], ["growth", "Most growth"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`flex-1 py-2 rounded-lg text-xs ${view === k ? "bg-[#101810] text-[#86efac] border border-[#28613a] font-bold" : "bg-zinc-800"}`}>{l}</button>)}</div>
+      <div className="flex items-center justify-between gap-3"><div><p className="app-kicker">Consistency leaderboard</p><h2 className="text-xl font-black">Show up. Stay consistent.</h2></div><div className="text-right"><p className="text-[10px] text-zinc-500">Your growth points</p><p className="text-lg font-black text-cyan-300">{fmt(rows.find((r) => r.uid === uid)?.growthScore || 0)}</p><p className="text-[9px] text-zinc-600">display only · not ranked</p></div></div>
       <div className="grid grid-cols-3 gap-2 items-end">
         {[1, 0, 2].map((i) => sorted[i] && (
           <button key={i} onClick={() => onProfile(sorted[i].uid)} className={`bg-zinc-900 rounded-2xl p-3 text-center border ${i === 0 ? "border-amber-400 pb-8" : "border-zinc-800"}`}>
             <div className="text-xl">{["🥇", "🥈", "🥉"][i]}</div><Avatar p={sorted[i].profile} size="w-12 h-12 mx-auto" text="text-2xl" />
-            <div className="text-sm font-semibold truncate">{sorted[i].profile?.name}</div><div className="text-xs text-emerald-400">{fmt(sorted[i][key])} pts</div></button>
+            <div className="text-sm font-semibold truncate">{sorted[i].profile?.name}</div><div className="text-xs text-emerald-400">{fmt(sorted[i].consistency)} pts</div></button>
         ))}
       </div>
-      <Card className="overflow-x-auto !p-2 sm:!p-4"><table className="w-full text-sm"><thead><tr className="text-zinc-400 text-xs text-left"><th>#</th><th>Name</th><th>Wkts</th><th className="hidden sm:table-cell">Streak</th><th>Growth</th><th className="hidden sm:table-cell">PRs</th><th>Score</th></tr></thead>
+      <Card className="overflow-x-auto !p-2 sm:!p-4"><div className="text-xs text-zinc-500 mb-2">Growth points are shown for reference only and never affect rank.</div><table className="w-full text-sm"><thead><tr className="text-zinc-400 text-xs text-left"><th>#</th><th>Name</th><th>Wkts</th><th className="hidden sm:table-cell">Streak</th><th>Growth pts</th><th className="hidden sm:table-cell">PRs</th><th>Consistency pts</th></tr></thead>
         <tbody>{sorted.map((r, i) => (
           <tr key={r.uid} className="border-t border-zinc-800 cursor-pointer" onClick={() => onProfile(r.uid)}>
             <td className="py-2">{i + 1}</td><td className="pr-2 max-w-[9rem]"><div className="truncate">{r.profile?.name}</div><div className="sm:hidden text-[10px] text-zinc-500">🔥{r.streak} · {r.prs} PRs</div>{r.uid === crown.uid && <span className="text-amber-400 text-xs">👑 {crown.title}</span>} {r.uid === uid && <span className="text-[10px] bg-emerald-400 text-zinc-950 rounded px-1">YOU</span>}</td>
-            <td>{r.total}</td><td className="hidden sm:table-cell">{r.streak}</td><td>{fmt(r.growth, 1)}%</td><td className="hidden sm:table-cell">{r.prs}</td><td className="font-bold text-emerald-400">{fmt(r[key])}</td></tr>))}</tbody></table></Card>
+            <td>{r.total}</td><td className="hidden sm:table-cell">{r.streak}</td><td className="text-cyan-300">{fmt(r.growthScore)}</td><td className="hidden sm:table-cell">{r.prs}</td><td className="font-bold text-emerald-400">{fmt(r.consistency)}</td></tr>))}</tbody></table></Card>
     </div>
   );
 }
@@ -1149,6 +1157,7 @@ export default function SemesterGymPortal() {
   const [user, setUser] = useState(undefined);
   const [profiles, setProfiles] = useState(null);
   const [workouts, setWorkouts] = useState([]);
+  const [restDays, setRestDays] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [customExercises, setCustomExercises] = useState([]);
   const [end, setEnd] = useState(defaultEnd());
@@ -1197,13 +1206,14 @@ export default function SemesterGymPortal() {
     });
     const u4 = onSnapshot(doc(pub("settings"), "challenge"), (s) => s.exists() && setEnd(s.data().semesterEnd));
     const u5 = onSnapshot(doc(pub("settings"), "champion"), (s) => setChamp(s.exists() ? s.data() : null));
-    return () => [u1, u2, u3, u4, u5].forEach((f) => f());
+    const u6 = onSnapshot(pub("restDays"), (s) => setRestDays(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    return () => [u1, u2, u3, u4, u5, u6].forEach((f) => f());
   }, [user?.uid]);
 
-  const rows = useMemo(() => (profiles ? Object.keys(profiles).map((id) => computeStats(id, profiles[id], workouts)) : []), [profiles, workouts]);
+  const rows = useMemo(() => (profiles ? Object.keys(profiles).map((id) => computeStats(id, profiles[id], workouts, restDays)) : []), [profiles, workouts, restDays]);
 
-  const topRow = useMemo(() => [...rows].sort((a, b) => b.score - a.score)[0], [rows]);
-  const topUid = topRow && topRow.score > 0 ? topRow.uid : null;
+  const topRow = useMemo(() => [...rows].sort((a, b) => b.consistency - a.consistency)[0], [rows]);
+  const topUid = topRow && topRow.consistency > 0 ? topRow.uid : null;
   const crown = { uid: topUid, title: topUid && champ?.uid === topUid ? champ.title : "" };
   useEffect(() => {
     // a new #1 takes the throne: start with a blank title
@@ -1246,7 +1256,22 @@ export default function SemesterGymPortal() {
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
         {workoutTabMounted && <div style={{ display: tab === "activeWorkout" ? "block" : "none" }}><WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} pauseRequest={pauseRequest} onPauseChange={setWorkoutPaused} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => { setEditWorkout(null); setWorkoutPaused(false); }} /></div>}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} customExercises={customExercises} onDeploy={deploy} />}
-        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onImport={async (sessions) => {
+        {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} restDays={restDays} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onLogRestDay={async (date) => {
+          try {
+            if (workouts.some((w) => w.uid === user.uid && w.date === date)) throw new Error("A workout is already logged for this date.");
+            if (restDays.some((r) => r.uid === user.uid && (r.date === addDays(date, -1) || r.date === addDays(date, 1)))) throw new Error("Only one rest day in a row is allowed.");
+            if (date > today()) throw new Error("Future rest days cannot be logged.");
+            const ref = doc(pub("restDays"), `${user.uid}_${date}`);
+            const prevRef = doc(pub("restDays"), `${user.uid}_${addDays(date, -1)}`);
+            const nextRef = doc(pub("restDays"), `${user.uid}_${addDays(date, 1)}`);
+            await runTransaction(db, async (tx) => {
+              const [existing, previous, next] = await Promise.all([tx.get(ref), tx.get(prevRef), tx.get(nextRef)]);
+              if (existing.exists()) throw new Error("A rest day is already logged for this date.");
+              if (previous.exists() || next.exists()) throw new Error("Only one rest day in a row is allowed.");
+              tx.set(ref, { uid: user.uid, date, createdAt: Date.now(), kind: "restDay" });
+            });
+          } catch (err) { console.error("Rest day log failed", err); window.alert(err.message || "Could not log this rest day."); }
+        }} onDeleteRestDay={async (r) => { try { await deleteDoc(doc(pub("restDays"), r.id)); } catch (err) { console.error("Rest day delete failed", err); window.alert("Could not remove this rest day."); } }} onDelete={async (w) => { try { await deleteDoc(doc(pub("workouts"), w.id)); } catch (err) { console.error("Workout delete failed", err); window.alert("Could not delete this workout. Please try again."); } }} onImport={async (sessions) => {
           const current = await getDocs(query(pub("workouts"), where("uid", "==", user.uid)));
           const dates = new Set(current.docs.map((d) => d.data().date));
           let imported = 0, skipped = 0;
