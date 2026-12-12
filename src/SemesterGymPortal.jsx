@@ -32,6 +32,106 @@ const db = getFirestore(app);
 const pub = (...p) => collection(db, "artifacts", APP_ID, "public", "data", ...p);
 const priv = (uid) => collection(db, "artifacts", APP_ID, "users", uid, "routines");
 
+/* ---------- Local-first workout storage ----------
+   IndexedDB is the browser-safe equivalent of a temporary local file. It survives
+   route changes and reloads, and keeps completed workouts in an outbox until Firebase confirms them.
+*/
+const LOCAL_DB_NAME = "sieben-workout-cache";
+const LOCAL_DB_VERSION = 1;
+const openLocalWorkoutDB = () => new Promise((resolve, reject) => {
+  if (typeof indexedDB === "undefined") return reject(new Error("IndexedDB unavailable"));
+  const request = indexedDB.open(LOCAL_DB_NAME, LOCAL_DB_VERSION);
+  request.onupgradeneeded = () => {
+    const localDb = request.result;
+    if (!localDb.objectStoreNames.contains("drafts")) localDb.createObjectStore("drafts", { keyPath: "key" });
+    if (!localDb.objectStoreNames.contains("outbox")) localDb.createObjectStore("outbox", { keyPath: "key" });
+  };
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error || new Error("Could not open local workout storage"));
+});
+const localPut = async (storeName, key, value) => {
+  try {
+    const localDb = await openLocalWorkoutDB();
+    await new Promise((resolve, reject) => {
+      const tx = localDb.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put({ key, value, updatedAt: Date.now() });
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+    localDb.close();
+  } catch (err) {
+    try { localStorage.setItem(`sieben:${storeName}:${key}`, JSON.stringify(value)); }
+    catch (fallbackErr) { console.error("Local workout save failed", err, fallbackErr); throw fallbackErr; }
+  }
+};
+const localGet = async (storeName, key) => {
+  try {
+    const localDb = await openLocalWorkoutDB();
+    const result = await new Promise((resolve, reject) => {
+      const tx = localDb.transaction(storeName, "readonly");
+      const request = tx.objectStore(storeName).get(key);
+      request.onsuccess = () => resolve(request.result?.value ?? null);
+      request.onerror = () => reject(request.error);
+    });
+    localDb.close();
+    if (result !== null) return result;
+  } catch (err) { console.warn("IndexedDB read fallback", err); }
+  try { const raw = localStorage.getItem(`sieben:${storeName}:${key}`); return raw ? JSON.parse(raw) : null; }
+  catch { return null; }
+};
+const localGetAll = async (storeName) => {
+  try {
+    const localDb = await openLocalWorkoutDB();
+    const result = await new Promise((resolve, reject) => {
+      const tx = localDb.transaction(storeName, "readonly");
+      const request = tx.objectStore(storeName).getAll();
+      request.onsuccess = () => resolve((request.result || []).map((x) => x.value));
+      request.onerror = () => reject(request.error);
+    });
+    localDb.close();
+    const prefix = `sieben:${storeName}:`, fallbackValues = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith(prefix)) fallbackValues.push(JSON.parse(localStorage.getItem(key))); } } catch {}
+    return [...result, ...fallbackValues];
+  } catch (err) {
+    console.warn("Could not read local outbox", err);
+    const prefix = `sieben:${storeName}:`, values = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith(prefix)) values.push(JSON.parse(localStorage.getItem(key))); } } catch {}
+    return values;
+  }
+};
+const localDelete = async (storeName, key) => {
+  try {
+    const localDb = await openLocalWorkoutDB();
+    await new Promise((resolve, reject) => {
+      const tx = localDb.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).delete(key);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+    localDb.close();
+  } catch (err) { console.warn("Local delete fallback", err); }
+  try { localStorage.removeItem(`sieben:${storeName}:${key}`); } catch {}
+};
+const syncWorkoutOutboxItem = async (item) => {
+  const { uid, key, workoutData, editingId, templateId, templateExercises } = item;
+  if (editingId) {
+    await updateDoc(doc(pub("workouts"), editingId), workoutData);
+  } else {
+    const existingDocs = await getDocs(query(pub("workouts"), where("uid", "==", uid)));
+    const sameDay = existingDocs.docs.find((d) => d.data().date === workoutData.date);
+    if (sameDay) {
+      if (sameDay.data().clientSaveId !== workoutData.clientSaveId) throw new Error("A workout already exists for this date.");
+    } else {
+      const workoutRef = doc(pub("workouts"), `${uid}_${workoutData.date}`);
+      await runTransaction(db, async (tx) => {
+        const existing = await tx.get(workoutRef);
+        if (existing.exists()) {
+          if (existing.data().clientSaveId !== workoutData.clientSaveId) throw new Error("A workout already exists for this date.");
+        } else tx.set(workoutRef, { ...workoutData, reactions: {}, createdAt: Date.now() });
+      });
+    }
+  }
+  if (templateId && templateExercises) await updateDoc(doc(priv(uid), templateId), { exercises: templateExercises });
+  await localDelete("outbox", key);
+};
 
 const APP_STYLES = `
   :root { color-scheme: dark; }
@@ -439,7 +539,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
   return embedded ? <div className="rounded-xl border border-white/10 bg-[#0b140e] p-3">{pickerContent}</div> : <Modal title="Add exercise" onClose={onClose}>{pickerContent}</Modal>;
 }
 
-function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboardRows = [], initialDate, initialTemplate, initialFreestyle = false, initialWorkout, onTemplateStarted, onEditComplete, profile, pauseRequest = 0, onPauseChange }) {
+function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboardRows = [], initialDate, initialTemplate, initialFreestyle = false, initialWorkout, recoveryDraft, onDraftRecovered, isActive = true, onTemplateStarted, onEditComplete, profile, onPauseChange }) {
   const [date, setDate] = useState(initialDate || today());
   const [session, setSession] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -451,7 +551,28 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
   const [exercisePicker, setExercisePicker] = useState(false);
   const [setFeedback, setSetFeedback] = useState({});
   const [exerciseFeedback, setExerciseFeedback] = useState({});
+  const [draftHydrating, setDraftHydrating] = useState(!!recoveryDraft);
   useEffect(() => { if (initialDate) setDate(initialDate); }, [initialDate]);
+  useEffect(() => {
+    if (!recoveryDraft?.session) return;
+    const recovered = recoveryDraft.session;
+    setSession(recovered);
+    setEditingId(null);
+    setDate(recovered.date || today());
+    setClockNow(Date.now());
+    setElapsed(Math.max(0, Math.floor((Date.now() - (recovered.startedAt || Date.now()) - (recovered.pausedSeconds || 0) * 1000) / 1000)));
+    onPauseChange?.(true);
+    setDraftHydrating(false);
+    onDraftRecovered?.();
+  }, [recoveryDraft]);
+  useEffect(() => {
+    if (draftHydrating || !session || editingId) return;
+    const persist = () => localPut("drafts", uid, { session, savedAt: Date.now() }).catch((err) => console.error("Workout draft could not be saved locally", err));
+    const timer = setTimeout(persist, 100);
+    const checkpoint = setInterval(persist, 5000);
+    window.addEventListener("pagehide", persist);
+    return () => { clearTimeout(timer); clearInterval(checkpoint); window.removeEventListener("pagehide", persist); };
+  }, [session, uid, editingId, draftHydrating]);
   useEffect(() => {
     if (!session || editingId || !session.startedAt || session.endedAt || session.pausedAt) return;
     const t = setInterval(() => {
@@ -463,13 +584,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     return () => clearInterval(t);
   }, [!!session, editingId, session?.startedAt, session?.endedAt, session?.pausedAt, session?.pausedSeconds]);
 
-  useEffect(() => {
-    if (!pauseRequest || !session || editingId || session.pausedAt || session.endedAt) return;
-    const now = Date.now();
-    setElapsed(Math.max(0, Math.floor((now - session.startedAt - (session.pausedSeconds || 0) * 1000) / 1000)));
-    setSession((old) => old ? { ...old, pausedAt: now } : old);
-    onPauseChange?.(true);
-  }, [pauseRequest]);
+
 
   const pauseWorkout = () => {
     if (!session || session.pausedAt || editingId) return;
@@ -484,11 +599,19 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     setSession((old) => old ? { ...old, pausedAt: null, pausedSeconds: (old.pausedSeconds || 0) + pausedFor } : old);
     onPauseChange?.(false);
   };
+  useEffect(() => {
+    if (!isActive && session && !editingId && !session.pausedAt && !session.endedAt) pauseWorkout();
+  }, [isActive, !!session, session?.pausedAt, session?.endedAt, editingId]);
 
   const history = useMemo(() => workouts.filter((w) => w.uid === uid), [workouts, uid]);
   const histBest = (name) => Math.max(0, ...history.flatMap((w) => (w.exercises || []).filter((e) => e.name === name).flatMap((e) => (e.sets || []).filter((set) => set.done).map((set) => +set.w || 0))));
 
   const start = (t) => {
+    if (session && !editingId) {
+      if (!session.pausedAt) pauseWorkout();
+      window.alert("You already have a workout in progress. Resume it or discard it before starting another.");
+      return;
+    }
     setEditingId(null);
     onPauseChange?.(false);
     const startedAt = Date.now();
@@ -549,6 +672,12 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     upd(ei, si, { done: nextDone });
   };
   const setEx = (ei, patch) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, ...patch } : e)) }));
+  const removeEx = (ei) => {
+    const exercise = session?.exercises?.[ei];
+    if (!exercise || !window.confirm(`Delete ${exercise.name} from this workout?`)) return;
+    setSession((s) => s ? { ...s, exercises: s.exercises.filter((_, i) => i !== ei) } : s);
+    setExerciseFeedback((old) => { const next = {}; Object.entries(old).forEach(([k, v]) => { const index = +k; if (index < ei) next[index] = v; else if (index > ei) next[index - 1] = v; }); return next; });
+  };
   const addSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => { if (i !== ei) return e; const l = e.sets[e.sets.length - 1] || { w: 20, r: 8 }; return { ...e, sets: [...e.sets, { w: l.w, r: l.r, done: false, pr: false }] }; }) }));
   const delSet = (ei) => setSession((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === ei ? { ...e, sets: e.sets.slice(0, -1) } : e)) }));
   const addEx = (name, bw = BW_LIFTS.includes(name)) => {
@@ -591,40 +720,29 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
     const startedAt = session.startedAt || (editingId ? null : endedAt);
     const pausedMs = (session.pausedSeconds || 0) * 1000 + (session.pausedAt ? Math.max(0, endedAt - session.pausedAt) : 0);
     const durationSeconds = editingId ? Math.max(0, +(session.durationSeconds || ((session.duration || 0) * 60))) : Math.max(0, Math.floor((endedAt - startedAt - pausedMs) / 1000));
-    const duration = editingId ? Math.round(durationSeconds / 60) : Math.round(durationSeconds / 60);
-    const workoutData = { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, durationSeconds, startedAt, endedAt, startClock: clockTime(startedAt), endClock: clockTime(endedAt), exercises, prs, volume };
+    const duration = Math.round(durationSeconds / 60);
+    const clientSaveId = `${uid}_${session.date}_${startedAt || Date.now()}`;
+    const workoutData = { uid, date: session.date, title: session.title, split: session.split, intensity, note, duration, durationSeconds, startedAt, endedAt, startClock: clockTime(startedAt), endClock: clockTime(endedAt), exercises, prs, volume, clientSaveId };
     const completedSummary = { title: session.title, exercises: exercises.map((e) => ({ name: e.name, sets: e.sets.map((st) => ({ reps: +st.r || 0, weight: +st.w || 0 })) })) };
-    if (editingId) {
-      // Editing updates the existing document in place, preserving its ID,
-      // reactions and original creation timestamp.
-      await updateDoc(doc(pub("workouts"), editingId), workoutData);
-    } else {
-      // Keep one workout per user/date, including protection against concurrent saves.
-      const dailyQuery = query(pub("workouts"), where("uid", "==", uid));
-      const existingDaily = await getDocs(dailyQuery);
-      if (existingDaily.docs.some((d) => d.data().date === session.date)) {
-        return false;
-      }
-      const workoutRef = doc(pub("workouts"), `${uid}_${session.date}`);
-      try {
-        await runTransaction(db, async (tx) => {
-          const existing = await tx.get(workoutRef);
-          if (existing.exists()) throw new Error("DAILY_WORKOUT_EXISTS");
-          tx.set(workoutRef, { ...workoutData, reactions: {}, createdAt: Date.now() });
-        });
-      } catch (err) {
-        if (err.message === "DAILY_WORKOUT_EXISTS") {
-          return false;
-        }
-        throw err;
-      }
-    }
-    if (saveTpl && session.tplId) {
-      const t = templates.find((x) => x.id === session.tplId);
-      if (t) await updateDoc(doc(priv(uid), t.id), { exercises: session.exercises.filter((e) => !e.skipped).map((e) => ({ name: e.name, bw: e.bw, sets: e.sets.length, reps: +e.sets[0]?.r || 8, weight: +e.sets[0]?.w || 0 })) });
-    }
-    setCelebration({ ...completedSummary, uid, leaderboardRows });
+    if (!editingId && workouts.some((w) => w.uid === uid && w.date === session.date)) return false;
+
+    const key = `${uid}:${editingId ? `edit:${editingId}:${Date.now()}` : `workout:${session.date}`}`;
+    const templateExercises = saveTpl && session.tplId ? session.exercises.filter((e) => !e.skipped).map((e) => ({ name: e.name, bw: e.bw, sets: e.sets.length, reps: +e.sets[0]?.r || 8, weight: +e.sets[0]?.w || 0 })) : null;
+    const outboxItem = { uid, key, workoutData, editingId: editingId || null, templateId: templateExercises ? session.tplId : null, templateExercises };
+
+    // Commit the finished snapshot to local IndexedDB first. The UI can celebrate
+    // immediately; Firebase sync is deliberately moved off the critical path.
+    await localPut("outbox", key, outboxItem);
+    await localDelete("drafts", uid);
+    setCelebration({ ...completedSummary, uid, leaderboardRows, syncState: "pending", syncKey: key });
     setSession(null); setWrap(false); setEditingId(null); onPauseChange?.(false); onEditComplete?.();
+
+    syncWorkoutOutboxItem(outboxItem).then(() => {
+      setCelebration((current) => current?.syncKey === key ? { ...current, syncState: "synced" } : current);
+    }).catch((err) => {
+      console.error("Workout saved locally; Firebase sync is pending", err);
+      setCelebration((current) => current?.syncKey === key ? { ...current, syncState: "pending", syncError: err?.message || "Waiting for connection" } : current);
+    });
     return true;
   };
 
@@ -670,7 +788,8 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         <div key={`${ei}-${exerciseFeedback[ei]?.count || 0}`} className={`app-exercise ${e.skipped ? "opacity-45" : ""} ${exerciseComplete ? `exercise-complete ${exerciseHasPR ? "exercise-complete-pr" : ""}` : ""} ${exerciseFeedback[ei]?.count ? `exercise-feedback ${exerciseFeedback[ei].pr ? "exercise-complete-pr" : ""}` : ""}`}>
           <div className="p-4 pb-3"><div className="flex flex-wrap items-center gap-2 mb-1"><b className="flex-1 min-w-[8rem] text-base">{e.name}</b>
             <button onClick={() => setEx(ei, { bw: !e.bw })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.bw ? "Bodyweight ✓" : "BW?"}</button>
-            <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button></div>
+            <button onClick={() => setEx(ei, { skipped: !e.skipped })} className="text-xs px-2 py-1 rounded-md bg-zinc-800">{e.skipped ? "Unskip" : "Skip"}</button>
+            <button onClick={() => removeEx(ei)} aria-label={`Delete ${e.name} from workout`} title="Delete exercise" className="text-xs p-2 rounded-md bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"><Trash2 size={15}/></button></div>
           <p className="text-xs text-amber-300 mt-2">Best: {histBest(e.name) > 0 ? `${fmt(histBest(e.name))} kg` : "No PR yet"}<span className="text-white/30"> · </span><span className="text-zinc-500">Previous: {prevSets.length ? prevSets.map((x)=>`${x.w}×${x.r}`).join(' / ') : '—'}</span></p></div>
           {!e.skipped && <div className="px-3 pb-3"><div className="app-set-head"><span>Set</span><span>kg</span><span>Reps</span><span className="text-right">Done</span></div>
             {e.sets.map((s, si) => (
@@ -686,7 +805,7 @@ function WorkoutTab({ uid, templates, customExercises = [], workouts, leaderboar
         </div>
       ); })}
       <button onClick={() => setExercisePicker(true)} className="w-full rounded-xl border border-dashed border-emerald-300/30 bg-emerald-300/[0.04] p-4 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/[0.08]"><Plus size={17}/> Add exercise</button>
-      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { setSession(null); setEditingId(null); onPauseChange?.(false); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
+      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#0b140e]/95 backdrop-blur-xl p-2"><Ghost className="flex-1" onClick={() => { localDelete("drafts", uid); setSession(null); setEditingId(null); onPauseChange?.(false); onEditComplete?.(); }}>Discard</Ghost><Primary className="flex-[2]" onClick={() => { const endedAt = Date.now(); setClockNow(endedAt); setSession((s) => ({ ...s, endedAt })); setWrap(true); }}>Finish workout</Primary></div>
       {exercisePicker && <ExercisePicker uid={uid} customExercises={customExercises} onClose={() => setExercisePicker(false)} onAdd={(name, bw) => { addEx(name, bw); setExercisePicker(false); }} />}
       {wrap && <Wrap secs={elapsed} startedAt={session.startedAt} pausedAt={session.pausedAt} pausedSeconds={session.pausedSeconds || 0} editing={!!editingId} savedEndedAt={session.endedAt} canSave={!!session.tplId} onClose={() => { if (!editingId) setSession((s) => ({ ...s, endedAt: null })); setWrap(false); }} onLogStart={playCompletionSound} onSave={finish} />}
       {celebration && <WorkoutCelebration summary={celebration} leaderboardRows={leaderboardRows} onClose={() => setCelebration(null)} />}
@@ -711,14 +830,14 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
           </div>
         </div>
         <div className="text-center workout-success-heading">
-          <p className="text-xs font-black tracking-[.32em] uppercase text-white/75">Session saved successfully</p>
+          <p className="text-xs font-black tracking-[.32em] uppercase text-white/75">{summary.syncState === "synced" ? "Session synced successfully" : "Saved on this device · Syncing to cloud"}</p>
           <h2 className="text-4xl sm:text-6xl font-black tracking-[-.06em] text-white mt-2">WORKOUT COMPLETE</h2>
           <p className="text-sm text-white/75 mt-2">You showed up. You put in the work.</p>
         </div>
         <div className="w-full max-w-xl mt-8 rounded-3xl bg-[#071b0e] text-white border border-white/15 shadow-2xl p-4 sm:p-6 workout-success-details">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
             <div><p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black">Workout name</p><h3 className="text-xl font-black mt-1">{summary.title}</h3></div>
-            <span className="rounded-full bg-emerald-300/15 text-emerald-200 px-3 py-1 text-xs font-bold">✓ Saved</span>
+            <span className="rounded-full bg-emerald-300/15 text-emerald-200 px-3 py-1 text-xs font-bold">{summary.syncState === "synced" ? "✓ Synced" : "◌ Syncing"}</span>
           </div>
           <p className="text-[10px] uppercase tracking-[.24em] text-emerald-300 font-black mb-3">Exercises completed</p>
           <div className="space-y-2">
@@ -915,6 +1034,7 @@ function TemplatesTab({ uid, templates, customExercises = [], onDeploy }) {
 function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
   const [d, setD] = useState(t);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [editingExerciseIndex, setEditingExerciseIndex] = useState(null);
   const setE = (i, p) => setD((old) => ({ ...old, exercises: old.exercises.map((e, j) => (j === i ? { ...e, ...p } : e)) }));
   const addExercise = (name, bw = BW_LIFTS.includes(name)) => {
     if (!name) return;
@@ -930,7 +1050,7 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
         <div className="flex gap-2">{TAGS.map((c) => <button key={c} onClick={() => setD({ ...d, color: c })} className={`w-7 h-7 rounded-full ${TAGCLS[c]} ${d.color === c ? "ring-2 ring-white" : ""}`} />)}</div>
         {d.exercises.map((e, i) => (
           <div key={i} className="bg-zinc-900 rounded-xl p-3 space-y-2">
-            <div className="flex gap-2"><div className="flex-1 min-w-0"><b className="text-sm">{e.name}</b></div><button className="p-2" onClick={() => setD({ ...d, exercises: d.exercises.filter((_, j) => j !== i) })}><X size={18} className="text-rose-400" /></button></div>
+            <div className="flex gap-2 items-center"><div className="flex-1 min-w-0">{editingExerciseIndex === i ? <Input autoFocus className="w-full" value={e.name} aria-label={`Edit exercise ${i + 1} name`} onChange={(ev) => setE(i, { name: ev.target.value })} onKeyDown={(ev) => { if (ev.key === "Enter") setEditingExerciseIndex(null); }} /> : <b className="text-sm">{e.name}</b>}</div><button type="button" title="Edit exercise name" aria-label={`Edit ${e.name}`} className="p-2 rounded-lg hover:bg-white/10 text-zinc-300" onClick={() => setEditingExerciseIndex(editingExerciseIndex === i ? null : i)}><Pencil size={16}/></button><button type="button" title="Delete exercise" aria-label={`Delete ${e.name} from template`} className="p-2 rounded-lg hover:bg-rose-500/10 text-rose-400" onClick={() => { if (window.confirm(`Remove ${e.name} from this template?`)) { setD((old) => ({ ...old, exercises: old.exercises.filter((_, j) => j !== i) })); setEditingExerciseIndex(null); } }}><Trash2 size={16} /></button></div>
             <div className="grid grid-cols-3 gap-2 text-[11px] text-zinc-400">{[["Sets", "sets"], ["Reps", "reps"], ["Weight (kg)", "weight"]].map(([l, k]) => <label key={k}>{l}<Input type="number" inputMode="decimal" className="w-full mt-1" value={e[k]} onChange={(ev) => setE(i, { [k]: +ev.target.value })} /></label>)}</div>
           </div>
         ))}
@@ -1163,8 +1283,8 @@ export default function SemesterGymPortal() {
   const [end, setEnd] = useState(defaultEnd());
   const [tab, setTab] = useState("profile");
   const [workoutTabMounted, setWorkoutTabMounted] = useState(false);
-  const [pauseRequest, setPauseRequest] = useState(0);
   const [workoutPaused, setWorkoutPaused] = useState(false);
+  const [recoveryDraft, setRecoveryDraft] = useState(null);
   const [deployDate, setDeployDate] = useState(null);
   const [deployTemplate, setDeployTemplate] = useState(null);
   const [freestyleStart, setFreestyleStart] = useState(false);
@@ -1174,6 +1294,36 @@ export default function SemesterGymPortal() {
   const [champ, setChamp] = useState(undefined);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    localGet("drafts", user.uid).then((draft) => {
+      if (cancelled || !draft?.session) return;
+      const now = Date.now();
+      const awaySeconds = Math.max(0, Math.floor((now - (draft.savedAt || now)) / 1000));
+      const recoveredSession = { ...draft.session, pausedAt: now, pausedSeconds: (draft.session.pausedSeconds || 0) + awaySeconds, endedAt: null };
+      setRecoveryDraft({ session: recoveredSession, savedAt: now });
+      setWorkoutTabMounted(true);
+      setWorkoutPaused(true);
+      setTab("activeWorkout");
+    }).catch((err) => console.error("Could not recover local workout", err));
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const syncPending = async () => {
+      const pending = (await localGetAll("outbox")).filter((item) => item.uid === user.uid);
+      for (const item of pending) {
+        if (cancelled) break;
+        try { await syncWorkoutOutboxItem(item); }
+        catch (err) { console.warn("Workout remains in local sync queue", item.key, err); }
+      }
+    };
+    syncPending();
+    window.addEventListener("online", syncPending);
+    return () => { cancelled = true; window.removeEventListener("online", syncPending); };
+  }, [user?.uid]);
   useEffect(() => {
     if (!user) return;
     const u1 = onSnapshot(pub("profiles"), (s) => setProfiles(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))));
@@ -1231,16 +1381,13 @@ export default function SemesterGymPortal() {
     const isTemplate = templateOrDate && typeof templateOrDate === "object";
     setEditWorkout(null);
     setWorkoutTabMounted(true);
-    setWorkoutPaused(false);
+    if (!workoutTabMounted) setWorkoutPaused(false);
     setDeployTemplate(isTemplate ? templateOrDate : null);
     setFreestyleStart(!isTemplate);
     setDeployDate(isTemplate ? (maybeDate || today()) : (maybeDate || templateOrDate || today()));
     setTab("activeWorkout");
   };
-  const navigateTo = (nextTab) => {
-    if (tab === "activeWorkout" && nextTab !== "activeWorkout") setPauseRequest((n) => n + 1);
-    setTab(nextTab);
-  };
+  const navigateTo = (nextTab) => setTab(nextTab);
 
   return (
     <div className="app-shell pb-28 overflow-x-hidden">
@@ -1254,7 +1401,7 @@ export default function SemesterGymPortal() {
       </header>
       <main className="app-main mx-auto">
         {tab === "profile" && <ProfileTab me={me} profile={profile} workouts={workouts} rows={rows} crown={crown} templates={templates} onDeploy={deploy} onProfile={(id) => setDrawer(id)} />}
-        {workoutTabMounted && <div style={{ display: tab === "activeWorkout" ? "block" : "none" }}><WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} pauseRequest={pauseRequest} onPauseChange={setWorkoutPaused} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => { setEditWorkout(null); setWorkoutPaused(false); }} /></div>}
+        {workoutTabMounted && <div style={{ display: tab === "activeWorkout" ? "block" : "none" }}><WorkoutTab uid={user.uid} templates={templates} customExercises={customExercises} workouts={workouts} leaderboardRows={rows} profile={profile} initialDate={deployDate} initialTemplate={deployTemplate} initialFreestyle={freestyleStart} initialWorkout={editWorkout} recoveryDraft={recoveryDraft} onDraftRecovered={() => setRecoveryDraft(null)} isActive={tab === "activeWorkout"} onPauseChange={setWorkoutPaused} onTemplateStarted={() => { setDeployTemplate(null); setFreestyleStart(false); }} onEditComplete={() => { setEditWorkout(null); setWorkoutPaused(false); }} /></div>}
         {tab === "templates" && <TemplatesTab uid={user.uid} templates={templates} customExercises={customExercises} onDeploy={deploy} />}
         {tab === "calendar" && <CalendarTab uid={user.uid} workouts={workouts} restDays={restDays} profiles={profiles} templates={templates} goal={profile.weeklyGoal} onDeploy={deploy} onProfile={(id) => setDrawer(id)} onLogRestDay={async (date) => {
           try {
