@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword,
@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
 import {
-  Dumbbell, CalendarDays, Trophy, Rss, BarChart3, LayoutList, Plus, Minus, Check,
+  CalendarDays, Trophy, BarChart3, LayoutList, Plus, Minus, Check,
   Trash2, Copy, Pencil, X, Flame, Star, Play, LogOut, UserCircle, Timer,
 } from "lucide-react";
 
@@ -184,19 +184,18 @@ const syncWorkoutOutboxItem = async (item) => {
 const APP_STYLES = `
   :root {
     color-scheme: dark;
-    --bg-canvas: #090b0a;
-    --bg-surface: #111413;
-    --bg-elevated: #171b19;
-    --bg-input: #0c0f0d;
+    --bg-canvas: #090a0a;
+    --bg-surface: #111312;
+    --bg-elevated: #171a19;
+    --bg-input: #0c0e0d;
     --border-subtle: rgba(255, 255, 255, 0.075);
-    --border-hover: rgba(134, 239, 172, 0.28);
-    --text-primary: #f4f7f5;
-    --text-secondary: #8c9991;
-    --accent-emerald: #86efac;
-    --accent-emerald-strong: #4ade80;
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #f4f6f5;
+    --text-secondary: #89948d;
+    --accent: #4ade80;
+    --accent-soft: #86efac;
     --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
-    --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
+    --ease-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
   }
   body {
     background: var(--bg-canvas);
@@ -210,7 +209,7 @@ const APP_STYLES = `
     min-height: 100vh;
   }
   .app-header {
-    background: rgba(9, 11, 10, 0.84) !important;
+    background: rgba(9, 10, 10, 0.86) !important;
     border-color: var(--border-subtle) !important;
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -219,87 +218,89 @@ const APP_STYLES = `
     letter-spacing: -0.045em;
   }
   .app-main {
-    max-width: 1080px !important;
-    padding: 24px 20px 44px !important;
+    max-width: 960px !important;
+    padding: 24px 18px 44px !important;
   }
   .view-enter {
-    animation: view-fade-slide 0.32s var(--ease-expo) both;
+    animation: view-fade-slide 0.28s var(--ease-expo) both;
   }
   @keyframes view-fade-slide {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  .tactile {
+    position: relative;
+    transition: transform 0.14s var(--ease-spring), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+    will-change: transform;
+  }
+  .tactile:active:not(:disabled) {
+    transform: translateY(1.5px) scale(0.965);
   }
   .app-card {
     background: var(--bg-surface) !important;
     border: 1px solid var(--border-subtle) !important;
-    border-radius: 18px !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-    transition: border-color 0.22s var(--ease-expo), transform 0.22s var(--ease-expo), background-color 0.22s var(--ease-expo);
+    border-radius: 16px !important;
+    transition: border-color 0.2s ease;
   }
   .app-card:hover {
-    border-color: rgba(255, 255, 255, 0.13) !important;
-  }
-  .app-card-interactive:hover {
-    border-color: var(--border-hover) !important;
-    transform: translateY(-1px);
+    border-color: rgba(255, 255, 255, 0.12) !important;
   }
   .app-primary {
-    background: #122418 !important;
-    color: var(--accent-emerald) !important;
-    border: 1px solid rgba(74, 222, 128, 0.36) !important;
-    border-radius: 13px !important;
-    box-shadow: inset 0 1px 0 rgba(134, 239, 172, 0.14);
-    transition: background-color 0.18s var(--ease-expo), border-color 0.18s var(--ease-expo), transform 0.16s var(--ease-spring), box-shadow 0.2s var(--ease-expo);
+    background: #132519 !important;
+    color: var(--accent-soft) !important;
+    border: 1px solid rgba(74, 222, 128, 0.38) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(134, 239, 172, 0.16);
   }
   .app-primary:hover:not(:disabled) {
-    background: #17301f !important;
+    background: #183020 !important;
     border-color: rgba(74, 222, 128, 0.62) !important;
-    box-shadow: 0 0 20px rgba(74, 222, 128, 0.12), inset 0 1px 0 rgba(134, 239, 172, 0.2);
   }
   .app-primary:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translateY(2px) scale(0.975);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(0, 0, 0, 0.35);
   }
   .app-secondary {
     background: var(--bg-elevated) !important;
-    color: #dde5e0 !important;
+    color: #dfe6e1 !important;
     border: 1px solid var(--border-subtle) !important;
-    border-radius: 13px !important;
-    transition: background-color 0.18s var(--ease-expo), border-color 0.18s var(--ease-expo), transform 0.16s var(--ease-spring);
+    border-radius: 12px !important;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .app-secondary:hover:not(:disabled) {
-    background: #1f2522 !important;
-    border-color: rgba(255, 255, 255, 0.14) !important;
+    background: #1f2321 !important;
+    border-color: var(--border-strong) !important;
   }
   .app-secondary:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translateY(2px) scale(0.975);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.35);
   }
   .app-input {
     background: var(--bg-input) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 12px !important;
+    border-radius: 11px !important;
     color: var(--text-primary) !important;
-    transition: border-color 0.18s var(--ease-expo), box-shadow 0.18s var(--ease-expo), background-color 0.18s ease;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   .app-input:focus {
     border-color: rgba(134, 239, 172, 0.65) !important;
     box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.12);
-    background: #0e1310 !important;
   }
   .app-nav {
-    background: rgba(9, 11, 10, 0.92) !important;
+    background: rgba(9, 10, 10, 0.94) !important;
     border-color: var(--border-subtle) !important;
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
   }
   .app-tab-active {
-    color: var(--accent-emerald) !important;
+    color: var(--accent-soft) !important;
     background: rgba(74, 222, 128, 0.1) !important;
   }
   .app-muted {
     color: var(--text-secondary);
   }
   .app-kicker {
-    color: var(--accent-emerald);
+    color: var(--accent-soft);
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.16em;
@@ -309,26 +310,23 @@ const APP_STYLES = `
     color: var(--text-primary);
     letter-spacing: -0.04em;
   }
-  .app-divider {
-    border-color: var(--border-subtle);
-  }
   .modal-backdrop {
-    animation: modal-fade-in 0.22s var(--ease-expo) both;
+    animation: modal-fade-in 0.2s var(--ease-expo) both;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
   .modal-panel {
-    background: #101312;
+    background: #101211;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
-    animation: modal-spring-in 0.34s var(--ease-expo) both;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    animation: modal-spring-in 0.3s var(--ease-expo) both;
   }
   @keyframes modal-fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes modal-spring-in {
-    from { opacity: 0; transform: translateY(20px) scale(0.97); }
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   .live-dot {
@@ -336,7 +334,7 @@ const APP_STYLES = `
     height: 7px;
     border-radius: 9999px;
     background: #4ade80;
-    box-shadow: 0 0 10px rgba(74, 222, 128, 0.7);
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
     animation: live-pulse 2s ease-in-out infinite;
   }
   .live-dot-paused {
@@ -349,35 +347,34 @@ const APP_STYLES = `
     50% { opacity: 0.45; transform: scale(0.82); }
   }
   .progress-fill {
-    transition: width 0.5s var(--ease-expo);
+    transition: width 0.45s var(--ease-expo);
   }
   .app-exercise {
     position: relative;
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 18px;
+    border-radius: 16px;
     overflow: hidden;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-    transition: border-color 0.35s var(--ease-expo), box-shadow 0.45s var(--ease-expo), opacity 0.25s ease;
+    transition: border-color 0.35s var(--ease-expo), box-shadow 0.4s var(--ease-expo), opacity 0.25s ease;
   }
   .app-exercise.exercise-complete {
     border-color: rgba(74, 222, 128, 0.78);
-    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.22), 0 12px 36px rgba(34, 197, 94, 0.24), inset 0 0 28px rgba(34, 197, 94, 0.08);
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.22), 0 10px 32px rgba(34, 197, 94, 0.22), inset 0 0 24px rgba(34, 197, 94, 0.08);
   }
   .app-exercise.exercise-complete-pr {
     border-color: rgba(250, 204, 21, 0.92);
-    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.28), 0 12px 40px rgba(250, 204, 21, 0.3), inset 0 0 28px rgba(250, 204, 21, 0.1);
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.28), 0 10px 36px rgba(250, 204, 21, 0.3), inset 0 0 24px rgba(250, 204, 21, 0.1);
   }
   @keyframes set-log-tension-snap {
     0% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
-    20% { transform: scale(0.88); filter: brightness(0.84); }
-    44% { transform: scale(1.12); filter: brightness(1.65); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0.22); }
-    68% { transform: scale(0.97); filter: brightness(1.18); box-shadow: 0 0 0 12px rgba(74, 222, 128, 0); }
+    20% { transform: scale(0.87); filter: brightness(0.84); }
+    44% { transform: scale(1.13); filter: brightness(1.65); box-shadow: 0 0 0 7px rgba(74, 222, 128, 0.24); }
+    68% { transform: scale(0.97); filter: brightness(1.18); box-shadow: 0 0 0 14px rgba(74, 222, 128, 0); }
     85% { transform: scale(1.02); }
     100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
   }
   @keyframes set-check-pop {
-    0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+    0% { transform: scale(0.35) rotate(-25deg); opacity: 0; }
     60% { transform: scale(1.25) rotate(6deg); opacity: 1; }
     100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
@@ -389,9 +386,9 @@ const APP_STYLES = `
   }
   @keyframes exercise-slam {
     0% { transform: translateY(0) scale(1); filter: brightness(1); }
-    15% { transform: translateY(3px) scale(0.988); filter: brightness(0.92); }
-    38% { transform: translateY(-15px) scale(1.024); filter: brightness(1.3); }
-    60% { transform: translateY(5px) scale(0.986); filter: brightness(1.45); }
+    15% { transform: translateY(3px) scale(0.986); filter: brightness(0.92); }
+    38% { transform: translateY(-16px) scale(1.025); filter: brightness(1.32); }
+    60% { transform: translateY(5px) scale(0.985); filter: brightness(1.48); }
     78% { transform: translateY(-2px) scale(1.006); filter: brightness(1.1); }
     100% { transform: translateY(0) scale(1); filter: brightness(1); }
   }
@@ -406,20 +403,20 @@ const APP_STYLES = `
     z-index: 3;
     inset: 0;
     transform: translateX(-135%);
-    background: linear-gradient(105deg, transparent 0%, rgba(220, 255, 229, 0.02) 30%, rgba(134, 239, 172, 0.24) 48%, rgba(220, 255, 229, 0.05) 64%, transparent 100%);
+    background: linear-gradient(105deg, transparent 0%, rgba(220, 255, 229, 0.02) 30%, rgba(134, 239, 172, 0.26) 48%, rgba(220, 255, 229, 0.05) 64%, transparent 100%);
   }
   .app-exercise.exercise-feedback::after {
     animation: strip-glow-sweep 1s cubic-bezier(0.16, 0.72, 0.24, 1) both;
   }
   .app-exercise.exercise-complete-pr.exercise-feedback::after {
-    background: linear-gradient(105deg, transparent 0%, rgba(255, 250, 205, 0.02) 30%, rgba(253, 224, 71, 0.36) 48%, rgba(255, 239, 140, 0.08) 64%, transparent 100%);
+    background: linear-gradient(105deg, transparent 0%, rgba(255, 250, 205, 0.02) 30%, rgba(253, 224, 71, 0.38) 48%, rgba(255, 239, 140, 0.08) 64%, transparent 100%);
   }
   .app-set-head {
     display: grid;
-    grid-template-columns: 42px minmax(72px, 1fr) minmax(58px, 1fr) 82px;
+    grid-template-columns: 40px minmax(72px, 1fr) minmax(56px, 1fr) 82px;
     gap: 8px;
     align-items: center;
-    color: #79877e;
+    color: #77837b;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.09em;
@@ -431,16 +428,16 @@ const APP_STYLES = `
     isolation: isolate;
     overflow: hidden;
     display: grid;
-    grid-template-columns: 42px minmax(72px, 1fr) minmax(58px, 1fr) 82px;
+    grid-template-columns: 40px minmax(72px, 1fr) minmax(56px, 1fr) 82px;
     gap: 8px;
     align-items: center;
     padding: 8px;
-    border-radius: 12px;
+    border-radius: 11px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
-    transition: background-color 0.25s var(--ease-expo);
+    transition: background-color 0.22s ease;
   }
   .app-set-row-done {
-    background: rgba(74, 222, 128, 0.055);
+    background: rgba(74, 222, 128, 0.06);
   }
   .app-set-row > * {
     position: relative;
@@ -453,7 +450,7 @@ const APP_STYLES = `
     z-index: 2;
     inset: 0;
     transform: translateX(-135%);
-    background: linear-gradient(100deg, transparent 0%, rgba(134, 239, 172, 0.03) 32%, rgba(134, 239, 172, 0.3) 50%, rgba(220, 255, 229, 0.05) 66%, transparent 100%);
+    background: linear-gradient(100deg, transparent 0%, rgba(134, 239, 172, 0.03) 32%, rgba(134, 239, 172, 0.32) 50%, rgba(220, 255, 229, 0.05) 66%, transparent 100%);
   }
   .app-set-row.set-row-feedback::after {
     animation: strip-glow-sweep 1s cubic-bezier(0.16, 0.72, 0.24, 1) both;
@@ -467,19 +464,18 @@ const APP_STYLES = `
   .app-set-number {
     width: 28px;
     height: 28px;
-    border-radius: 9px;
-    background: #1a201d;
-    color: #9fb0a5;
+    border-radius: 8px;
+    background: #1a1e1c;
+    color: #9ca9a1;
     display: grid;
     place-items: center;
     font-size: 11px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    transition: background-color 0.22s ease, color 0.22s ease;
   }
   .app-set-row-done .app-set-number {
     background: rgba(74, 222, 128, 0.16);
-    color: var(--accent-emerald);
+    color: var(--accent-soft);
   }
   .app-stepper {
     min-width: 0;
@@ -490,14 +486,13 @@ const APP_STYLES = `
     text-align: center;
     background: var(--bg-input);
     border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 8px 3px;
     color: var(--text-primary);
     font-weight: 700;
     font-size: 14px;
     font-variant-numeric: tabular-nums;
     outline: none;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
   .app-stepper input:focus {
     border-color: rgba(134, 239, 172, 0.6);
@@ -524,21 +519,22 @@ const APP_STYLES = `
     place-items: center;
     border-radius: 8px;
     background: #151c17;
-    color: var(--accent-emerald);
-    border: 1px solid rgba(74, 222, 128, 0.22);
-    transition: background-color 0.15s ease, transform 0.14s var(--ease-spring), border-color 0.15s ease;
+    color: var(--accent-soft);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    transition: transform 0.12s var(--ease-spring), background-color 0.14s ease, box-shadow 0.12s ease;
   }
   .app-weight-control button:hover {
-    background: #1c2c21;
-    border-color: rgba(74, 222, 128, 0.45);
+    background: #1d2d22;
   }
   .app-weight-control button:active {
-    transform: scale(0.88);
+    transform: translateY(1.5px) scale(0.9);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0.4);
   }
   .app-done {
     background: #133922 !important;
     color: #86efac !important;
-    border: 1px solid rgba(74, 222, 128, 0.48) !important;
+    border: 1px solid rgba(74, 222, 128, 0.5) !important;
   }
   .pr-badge-enter {
     animation: pr-pop 0.4s var(--ease-spring) both;
@@ -547,36 +543,60 @@ const APP_STYLES = `
     from { opacity: 0; transform: translateX(-6px) scale(0.92); }
     to { opacity: 1; transform: translateX(0) scale(1); }
   }
-  .app-mobile-nav {
-    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.36);
-  }
-  @media (max-width: 640px) {
-    .app-main { padding: 16px 13px 32px !important; }
-    .app-set-head, .app-set-row {
-      grid-template-columns: 32px minmax(72px, 1fr) minmax(52px, 1fr) 70px;
-      gap: 6px;
-      padding-left: 5px;
-      padding-right: 5px;
+  @keyframes pr-confetti-fall {
+    0% {
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(0.4);
+      opacity: 1;
     }
-    .app-set-number { width: 25px; height: 25px; }
-    .app-weight-control button { width: 20px; flex: 0 0 20px; }
+    22% {
+      transform: translate3d(var(--cx), var(--cy), 0) rotate(180deg) scale(1.1);
+      opacity: 1;
+    }
+    100% {
+      transform: translate3d(calc(var(--cx) * 1.4), calc(var(--cy) + 340px), 0) rotate(var(--cr)) scale(0.8);
+      opacity: 0;
+    }
+  }
+  @keyframes pr-toast-pop {
+    0% { opacity: 0; transform: translate(-50%, -22px) scale(0.88); }
+    16% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+    26% { transform: translate(-50%, 0) scale(1); }
+    84% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -14px) scale(0.95); }
+  }
+  .pr-confetti-piece {
+    position: fixed;
+    left: 50%;
+    top: 30%;
+    pointer-events: none;
+    z-index: 120;
+    border-radius: 2px;
+    animation: pr-confetti-fall 2.1s cubic-bezier(0.16, 0.85, 0.3, 1) forwards;
+  }
+  .pr-toast {
+    position: fixed;
+    left: 50%;
+    top: 76px;
+    z-index: 121;
+    pointer-events: none;
+    animation: pr-toast-pop 2.5s var(--ease-expo) forwards;
   }
   @keyframes workout-button-burst {
     0% { transform: scale(1); opacity: 1; filter: brightness(1); }
-    24% { transform: scale(1.04); filter: brightness(1.65); box-shadow: 0 0 0 10px rgba(74, 222, 128, 0.18), 0 0 40px rgba(74, 222, 128, 0.55); }
+    24% { transform: scale(1.04); filter: brightness(1.7); box-shadow: 0 0 0 12px rgba(74, 222, 128, 0.2), 0 0 44px rgba(74, 222, 128, 0.6); }
     58% { transform: scale(0.94); opacity: 0.78; filter: brightness(1.3); }
     100% { transform: scale(0.45); opacity: 0; filter: brightness(1.8); }
   }
   .workout-log-button-active {
-    animation: workout-button-burst 0.58s var(--ease-expo) forwards !important;
+    animation: workout-button-burst 0.56s var(--ease-expo) forwards !important;
     pointer-events: none;
   }
   .workout-success-screen {
-    animation: success-screen-in 0.52s var(--ease-expo) both;
-    background-image: radial-gradient(circle at 50% 12%, rgba(220, 255, 229, 0.32), transparent 40%), linear-gradient(155deg, #079648, #056932 68%, #034521);
+    animation: success-screen-in 0.48s var(--ease-expo) both;
+    background-image: radial-gradient(circle at 50% 10%, rgba(220, 255, 229, 0.36), transparent 42%), linear-gradient(155deg, #079849, #056932 68%, #03431f);
   }
   @keyframes success-screen-in {
-    from { opacity: 0; transform: scale(1.03); filter: brightness(0.4) saturate(0.6); }
+    from { opacity: 0; transform: scale(1.04); filter: brightness(0.4) saturate(0.6); }
     to { opacity: 1; transform: scale(1); filter: brightness(1) saturate(1); }
   }
   @keyframes success-particle {
@@ -585,21 +605,27 @@ const APP_STYLES = `
     44% { transform: translate(var(--sx), var(--sy)) scale(1.05) rotate(210deg); opacity: 0.95; }
     100% { transform: translate(0, 0) scale(0.05) rotate(480deg); opacity: 0; }
   }
+  @keyframes finish-confetti-drop {
+    0% { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 1; }
+    85% { opacity: 0.95; }
+    100% { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0; }
+  }
   @keyframes success-ring-expand {
-    0% { transform: scale(0.5); opacity: 0.75; }
-    100% { transform: scale(2.15); opacity: 0; }
+    0% { transform: scale(0.45); opacity: 0.85; }
+    100% { transform: scale(2.4); opacity: 0; }
   }
   @keyframes success-tick-pop {
-    0% { transform: scale(0.1) rotate(-28deg); opacity: 0; }
-    62% { transform: scale(1.14) rotate(4deg); opacity: 1; }
-    82% { transform: scale(0.96) rotate(-1deg); }
+    0% { transform: scale(0.08) rotate(-30deg); opacity: 0; }
+    58% { transform: scale(1.18) rotate(5deg); opacity: 1; }
+    80% { transform: scale(0.95) rotate(-1deg); }
     100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
   @keyframes success-check-draw {
     to { stroke-dashoffset: 0; }
   }
   @keyframes success-rise {
-    from { opacity: 0; transform: translateY(22px) scale(0.98); }
+    from { opacity: 0; transform: translateY(24px) scale(0.97); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @keyframes strike-sweep {
@@ -615,35 +641,51 @@ const APP_STYLES = `
     border-radius: 2px;
     background: #effff2;
     box-shadow: 0 0 14px rgba(217, 255, 225, 0.9);
-    animation: success-particle 1.2s var(--ease-expo) both;
+    animation: success-particle 1.15s var(--ease-expo) both;
+  }
+  .finish-confetti {
+    position: fixed;
+    top: -10px;
+    pointer-events: none;
+    z-index: 105;
+    border-radius: 2px;
+    animation: finish-confetti-drop var(--dur) cubic-bezier(0.2, 0.65, 0.3, 1) var(--delay) both;
   }
   .workout-success-ring {
     position: absolute;
     width: 112px;
     height: 112px;
     border-radius: 9999px;
-    border: 2px solid rgba(234, 255, 239, 0.55);
-    animation: success-ring-expand 1.1s 0.25s var(--ease-expo) both;
+    border: 2.5px solid rgba(234, 255, 239, 0.65);
+    animation: success-ring-expand 1.05s 0.22s var(--ease-expo) both;
+  }
+  .workout-success-ring-2 {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    border-radius: 9999px;
+    border: 2px solid rgba(253, 224, 71, 0.5);
+    animation: success-ring-expand 1.25s 0.4s var(--ease-expo) both;
   }
   .workout-success-tick {
-    animation: success-tick-pop 0.68s 0.16s var(--ease-spring) both;
+    animation: success-tick-pop 0.66s 0.14s var(--ease-spring) both;
   }
   .workout-success-check {
     stroke-dasharray: 72;
     stroke-dashoffset: 72;
-    animation: success-check-draw 0.48s 0.6s var(--ease-expo) forwards;
+    animation: success-check-draw 0.46s 0.56s var(--ease-expo) forwards;
   }
   .workout-success-heading {
     opacity: 0;
-    animation: success-rise 0.65s 0.95s var(--ease-expo) forwards;
+    animation: success-rise 0.62s 0.88s var(--ease-expo) forwards;
   }
   .workout-success-details {
     opacity: 0;
-    animation: success-rise 0.65s 1.2s var(--ease-expo) forwards;
+    animation: success-rise 0.62s 1.12s var(--ease-expo) forwards;
   }
   .workout-success-exercise {
     opacity: 0;
-    animation: success-rise 0.48s var(--ease-expo) forwards;
+    animation: success-rise 0.45s var(--ease-expo) forwards;
   }
   .strike-line {
     position: relative;
@@ -659,38 +701,39 @@ const APP_STYLES = `
     background: #86efac;
     transform-origin: left center;
     transform: scaleX(0);
-    animation: strike-sweep 0.45s var(--ease-expo) forwards;
-    animation-delay: var(--strike-delay, 1.6s);
+    animation: strike-sweep 0.42s var(--ease-expo) forwards;
+    animation-delay: var(--strike-delay, 1.5s);
   }
   .workout-success-board {
     opacity: 0;
-    animation: success-rise 0.68s 1.6s var(--ease-expo) forwards;
+    animation: success-rise 0.65s 1.5s var(--ease-expo) forwards;
   }
   .workout-success-button {
     opacity: 0;
-    animation: success-rise 0.58s 1.95s var(--ease-expo) forwards;
+    animation: success-rise 0.55s 1.82s var(--ease-expo) forwards;
   }
-  .podium-card {
-    animation: view-fade-slide 0.45s var(--ease-expo) both;
-    transition: transform 0.22s var(--ease-spring), border-color 0.22s ease;
+  .app-mobile-nav {
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
   }
-  .podium-card:hover {
-    transform: translateY(-3px);
-  }
-  .cal-cell {
-    transition: transform 0.16s var(--ease-spring), background-color 0.18s ease, border-color 0.18s ease;
-  }
-  .cal-cell:active {
-    transform: scale(0.92);
+  @media (max-width: 640px) {
+    .app-main { padding: 16px 13px 32px !important; }
+    .app-set-head, .app-set-row {
+      grid-template-columns: 32px minmax(72px, 1fr) minmax(52px, 1fr) 70px;
+      gap: 6px;
+      padding-left: 5px;
+      padding-right: 5px;
+    }
+    .app-set-number { width: 25px; height: 25px; }
+    .app-weight-control button { width: 20px; flex: 0 0 20px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .view-enter, .modal-backdrop, .modal-panel, .live-dot, .exercise-feedback,
     .set-log-success, .set-log-success svg, .app-set-row.set-row-feedback::after,
-    .app-exercise.exercise-feedback::after, .pr-badge-enter, .podium-card,
-    .workout-success-screen, .workout-success-particle, .workout-success-ring,
-    .workout-success-tick, .workout-success-check, .workout-success-heading,
-    .workout-success-details, .workout-success-exercise, .strike-line::after,
-    .workout-success-board, .workout-success-button {
+    .app-exercise.exercise-feedback::after, .pr-badge-enter, .pr-confetti-piece, .pr-toast,
+    .workout-success-screen, .workout-success-particle, .finish-confetti,
+    .workout-success-ring, .workout-success-ring-2, .workout-success-tick,
+    .workout-success-check, .workout-success-heading, .workout-success-details,
+    .workout-success-exercise, .strike-line::after, .workout-success-board, .workout-success-button {
       animation-duration: 0.01ms !important;
       animation-delay: 0ms !important;
       transition-duration: 0.01ms !important;
@@ -972,7 +1015,7 @@ const Card = ({ children, className = "" }) => (
 );
 
 const Btn = ({ children, className = "", ...p }) => (
-  <button {...p} className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${className}`}>
+  <button {...p} className={`tactile px-4 py-2.5 rounded-xl font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed ${className}`}>
     {children}
   </button>
 );
@@ -986,7 +1029,7 @@ const Modal = ({ title, onClose, children }) => (
     <div className="modal-panel w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
       <div className="flex justify-between items-center mb-4 pb-3 border-b border-white/[0.07]">
         <h3 className="font-extrabold text-lg tracking-tight text-zinc-100">{title}</h3>
-        <button onClick={onClose} className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] grid place-items-center text-zinc-400 hover:text-zinc-100 transition">
+        <button onClick={onClose} className="tactile w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] grid place-items-center text-zinc-400 hover:text-zinc-100">
           <X size={18} />
         </button>
       </div>
@@ -1003,12 +1046,89 @@ const Heatmap = ({ dates }) => {
         <div
           key={d}
           title={`${d}: ${dates.has(d) ? "trained" : "rest"}`}
-          className={`w-3 h-3 rounded-[3px] transition-colors ${dates.has(d) ? "bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.28)]" : "bg-zinc-800/80"}`}
+          className={`w-3 h-3 rounded-[3px] ${dates.has(d) ? "bg-emerald-400" : "bg-zinc-800/80"}`}
         />
       ))}
     </div>
   );
 };
+
+function PRConfetti({ burst }) {
+  if (!burst) {
+    return null;
+  }
+  const colors = ["#facc15", "#fde047", "#4ade80", "#86efac", "#ffffff", "#fb923c"];
+  const pieces = Array.from({ length: 56 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 56 + (i % 3) * 0.08;
+    const dist = 70 + (i % 6) * 38;
+    const cx = `${Math.round(Math.cos(angle) * dist)}px`;
+    const cy = `${Math.round(Math.sin(angle) * dist - 90)}px`;
+    const cr = `${(i % 2 === 0 ? 1 : -1) * (360 + (i % 5) * 140)}deg`;
+    const w = i % 3 === 0 ? 9 : 7;
+    const h = i % 2 === 0 ? 5 : 9;
+    return { i, cx, cy, cr, w, h, color: colors[i % colors.length], delay: `${(i % 8) * 18}ms` };
+  });
+  return (
+    <div key={burst.id} aria-live="polite">
+      {pieces.map((p) => (
+        <span
+          key={p.i}
+          className="pr-confetti-piece"
+          style={{
+            width: `${p.w}px`,
+            height: `${p.h}px`,
+            background: p.color,
+            "--cx": p.cx,
+            "--cy": p.cy,
+            "--cr": p.cr,
+            animationDelay: p.delay,
+          }}
+        />
+      ))}
+      <div className="pr-toast rounded-full bg-amber-400 text-zinc-950 px-4 py-2 font-black text-xs tracking-wider shadow-[0_10px_32px_rgba(250,204,21,0.45)] flex items-center gap-2 whitespace-nowrap">
+        <span>★ NEW PR</span>
+        <span className="opacity-75">·</span>
+        <span>{burst.exercise} ({burst.weight} kg)</span>
+      </div>
+    </div>
+  );
+}
+
+function StatsOverviewModal({ uid, workouts, restDays, me, goal, onClose }) {
+  const ym = today().slice(0, 7);
+  const mineMonth = workouts.filter((w) => w.uid === uid && w.date.startsWith(ym));
+  const restMonth = restDays.filter((r) => r.uid === uid && r.date.startsWith(ym));
+  const monthPRs = mineMonth.reduce((a, w) => a + (w.prs || 0), 0);
+  const goalN = 4 * (goal || 4);
+  return (
+    <Modal title="Monthly overview" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2.5 text-center">
+          {[
+            ["This month", mineMonth.length, "text-emerald-400"],
+            ["Rest days", restMonth.length, "text-sky-300"],
+            ["Streak", me?.streak || 0, "text-amber-400"],
+            ["PRs", monthPRs, "text-cyan-400"],
+          ].map(([l, v, c]) => (
+            <div key={l} className="rounded-2xl bg-[#161918] border border-white/[0.06] p-4">
+              <div className={`text-3xl font-black tabular-nums ${c}`}>{v}</div>
+              <div className="text-xs app-muted font-semibold mt-1">{l}</div>
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="flex justify-between text-xs app-muted mb-1.5 font-semibold">
+            <span>Monthly goal</span>
+            <span className="tabular-nums text-zinc-200">{mineMonth.length}/{goalN}</span>
+          </div>
+          <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
+            <div className="progress-fill h-full bg-emerald-400 rounded-full" style={{ width: `${Math.min(100, (mineMonth.length / goalN) * 100)}%` }} />
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 function AuthScreen() {
   const [email, setEmail] = useState("");
@@ -1028,7 +1148,7 @@ function AuthScreen() {
     }
   };
   return (
-    <div className="min-h-screen bg-[#090b0a] text-zinc-100 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-[#090a0a] text-zinc-100 flex items-center justify-center p-6">
       <style>{APP_STYLES}</style>
       <div className="w-full max-w-sm app-card p-6 sm:p-7 space-y-5 view-enter">
         <div className="text-center space-y-2">
@@ -1042,7 +1162,7 @@ function AuthScreen() {
         </div>
         {err && <p className="text-rose-400 text-xs bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">{err}</p>}
         <Primary className="w-full py-3" onClick={go}>{mode === "in" ? "Sign in" : "Create account"}</Primary>
-        <button className="w-full text-xs app-muted hover:text-zinc-200 transition" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+        <button className="tactile w-full text-xs app-muted hover:text-zinc-200" onClick={() => setMode(mode === "in" ? "up" : "in")}>
           {mode === "in" ? "New here? Create an account" : "Have an account? Sign in"}
         </button>
         <div className="border-t border-white/[0.07] pt-4">
@@ -1067,7 +1187,7 @@ function Onboarding({ uid, existing, onDone }) {
       <div className="flex items-center gap-4">
         <Avatar p={p} size="w-16 h-16" text="text-3xl" />
         <div className="flex flex-wrap gap-2">
-          <label className="app-secondary px-4 py-2.5 text-sm font-semibold cursor-pointer">
+          <label className="tactile app-secondary px-4 py-2.5 text-sm font-semibold cursor-pointer">
             Upload photo
             <input
               type="file"
@@ -1090,7 +1210,7 @@ function Onboarding({ uid, existing, onDone }) {
           <button
             key={e}
             onClick={() => setP({ ...p, emoji: e })}
-            className={`w-10 h-10 rounded-xl text-xl transition active:scale-90 ${p.emoji === e ? "bg-zinc-800 ring-2 ring-emerald-400" : "bg-[#171b19] hover:bg-zinc-800"}`}
+            className={`tactile w-10 h-10 rounded-xl text-xl ${p.emoji === e ? "bg-zinc-800 ring-2 ring-emerald-400" : "bg-[#171a19] hover:bg-zinc-800"}`}
           >
             {e}
           </button>
@@ -1101,7 +1221,7 @@ function Onboarding({ uid, existing, onDone }) {
           <button
             key={i}
             onClick={() => setP({ ...p, grad: i })}
-            className={`w-8 h-8 rounded-full bg-gradient-to-br ${g} transition active:scale-90 ${p.grad === i ? "ring-2 ring-white scale-110" : "opacity-80 hover:opacity-100"}`}
+            className={`tactile w-8 h-8 rounded-full bg-gradient-to-br ${g} ${p.grad === i ? "ring-2 ring-white scale-110" : "opacity-80 hover:opacity-100"}`}
           />
         ))}
       </div>
@@ -1210,7 +1330,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
       {embedded && (
         <div className="flex items-center justify-between">
           <p className="font-bold text-sm">Add an exercise</p>
-          <button onClick={onClose} aria-label="Close exercise picker" className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400">
+          <button onClick={onClose} aria-label="Close exercise picker" className="tactile p-1.5 rounded-lg hover:bg-white/10 text-zinc-400">
             <X size={16} />
           </button>
         </div>
@@ -1221,18 +1341,18 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
           <button
             key={cat}
             onClick={() => setCategory(cat)}
-            className={`rounded-xl py-2.5 text-sm font-bold transition active:scale-95 ${category === cat ? "bg-[#13291b] text-emerald-300 border border-emerald-400/40" : "bg-[#171b19] text-zinc-400 border border-white/[0.06] hover:text-zinc-200"}`}
+            className={`tactile rounded-xl py-2.5 text-sm font-bold ${category === cat ? "bg-[#132519] text-emerald-300 border border-emerald-400/40" : "bg-[#171a19] text-zinc-400 border border-white/[0.06]"}`}
           >
             {cat}
           </button>
         ))}
       </div>
-      <div className="max-h-56 overflow-y-auto divide-y divide-white/[0.05] rounded-xl border border-white/[0.07] bg-[#0c0f0d]">
+      <div className="max-h-56 overflow-y-auto divide-y divide-white/[0.05] rounded-xl border border-white/[0.07] bg-[#0c0e0d]">
         {filtered.map((name) => (
           <button
             key={name}
             onClick={() => onAdd(name, BW_LIFTS.includes(name) || !!customExercises.find((e) => e.name === name)?.bw)}
-            className="w-full text-left px-3.5 py-3 text-sm flex items-center justify-between hover:bg-white/[0.04] active:bg-emerald-400/10 transition"
+            className="tactile w-full text-left px-3.5 py-3 text-sm flex items-center justify-between hover:bg-white/[0.04]"
           >
             <span className="font-medium text-zinc-200">{name}</span>
             <Plus size={15} className="text-emerald-300" />
@@ -1257,7 +1377,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
             <button
               key={cat}
               onClick={() => setCustomCategory(cat)}
-              className={`rounded-xl py-2 text-xs font-bold transition ${customCategory === cat ? "bg-[#13291b] text-emerald-300 border border-emerald-400/40" : "bg-[#171b19] text-zinc-400 border border-white/[0.06]"}`}
+              className={`tactile rounded-xl py-2 text-xs font-bold ${customCategory === cat ? "bg-[#132519] text-emerald-300 border border-emerald-400/40" : "bg-[#171a19] text-zinc-400 border border-white/[0.06]"}`}
             >
               {cat}
             </button>
@@ -1274,7 +1394,7 @@ function ExercisePicker({ uid, customExercises = [], onAdd, onClose, embedded = 
     </div>
   );
   return embedded ? (
-    <div className="rounded-2xl border border-white/10 bg-[#0d110f] p-4 mt-4 view-enter">{pickerContent}</div>
+    <div className="rounded-2xl border border-white/10 bg-[#0d100f] p-4 mt-4 view-enter">{pickerContent}</div>
   ) : (
     <Modal title="Add exercise" onClose={onClose}>{pickerContent}</Modal>
   );
@@ -1296,6 +1416,7 @@ function WorkoutTab({
   const [exercisePicker, setExercisePicker] = useState(false);
   const [setFeedback, setSetFeedback] = useState({});
   const [exerciseFeedback, setExerciseFeedback] = useState({});
+  const [prBurst, setPrBurst] = useState(null);
   const [draftHydrating, setDraftHydrating] = useState(!!recoveryDraft);
 
   useEffect(() => {
@@ -1303,6 +1424,14 @@ function WorkoutTab({
       setDate(initialDate);
     }
   }, [initialDate]);
+
+  useEffect(() => {
+    if (!prBurst) {
+      return;
+    }
+    const timer = setTimeout(() => setPrBurst(null), 2600);
+    return () => clearTimeout(timer);
+  }, [prBurst?.id]);
 
   useEffect(() => {
     if (!recoveryDraft?.session) {
@@ -1374,6 +1503,34 @@ function WorkoutTab({
 
   const history = useMemo(() => workouts.filter((w) => w.uid === uid), [workouts, uid]);
   const histBest = (name) => Math.max(0, ...history.flatMap((w) => (w.exercises || []).filter((e) => e.name === name).flatMap((e) => (e.sets || []).filter((set) => set.done).map((set) => +set.w || 0))));
+
+  const playPRSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        return;
+      }
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      const now = ctx.currentTime;
+      [659.25, 880, 1174.66].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.06);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.06 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.06 + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.06);
+        osc.stop(now + i * 0.06 + 0.27);
+      });
+      setTimeout(() => ctx.close().catch(() => {}), 700);
+    } catch {}
+  };
 
   const start = (t) => {
     if (session && !editingId) {
@@ -1474,9 +1631,14 @@ function WorkoutTab({
     const nextDone = !currentSet.done;
     const setKey = `${ei}-${si}`;
     setSetFeedback((old) => ({ ...old, [setKey]: (old[setKey] || 0) + 1 }));
+    const historicalBest = histBest(exercise.name);
+    const otherPRMax = Math.max(0, ...exercise.sets.filter((x, k) => k !== si && x.pr).map((x) => +x.w || 0));
+    const isNewPR = nextDone && historicalBest > 0 && (+currentSet.w || 0) > Math.max(historicalBest, otherPRMax);
+    if (isNewPR) {
+      setPrBurst({ id: Date.now(), exercise: exercise.name, weight: +currentSet.w || 0 });
+      playPRSound();
+    }
     if (nextDone && exercise.sets.every((st, index) => index === si || st.done)) {
-      const historicalBest = histBest(exercise.name);
-      const isNewPR = historicalBest > 0 && (+currentSet.w || 0) > historicalBest;
       const hasPR = isNewPR || exercise.sets.some((st) => st.pr);
       setExerciseFeedback((old) => ({ ...old, [ei]: { count: (old[ei]?.count || 0) + 1, pr: hasPR } }));
     }
@@ -1546,20 +1708,20 @@ function WorkoutTab({
         ctx.resume().catch(() => {});
       }
       const now = ctx.currentTime;
-      [523.25, 659.25, 783.99].forEach((freq, i) => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now + i * 0.075);
-        gain.gain.setValueAtTime(0.0001, now + i * 0.075);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.075 + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.075 + 0.28);
+        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.13, now + i * 0.07 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.07 + 0.38);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now + i * 0.075);
-        osc.stop(now + i * 0.075 + 0.3);
+        osc.start(now + i * 0.07);
+        osc.stop(now + i * 0.07 + 0.4);
       });
-      setTimeout(() => ctx.close().catch(() => {}), 800);
+      setTimeout(() => ctx.close().catch(() => {}), 1000);
     } catch (e) {
       console.warn("Completion sound unavailable", e);
     }
@@ -1616,17 +1778,17 @@ function WorkoutTab({
 
   if (!session) {
     return (
-      <div className="space-y-6 max-w-3xl mx-auto view-enter">
+      <div className="space-y-6 max-w-2xl mx-auto view-enter">
         <div className="flex items-end justify-between">
           <div>
             <p className="app-kicker">{new Date(date + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</p>
-            <h1 className="app-title text-2xl sm:text-3xl font-black mt-1">Ready to train?</h1>
+            <h1 className="app-title text-2xl font-black mt-1">Ready to train?</h1>
           </div>
-          <button className="text-xs app-muted hover:text-emerald-300 underline transition" onClick={() => setDate(today())}>Today</button>
+          <button className="tactile text-xs app-muted hover:text-emerald-300 underline" onClick={() => setDate(today())}>Today</button>
         </div>
         <button
           onClick={() => start(null)}
-          className="w-full rounded-2xl bg-[#122418] hover:bg-[#17301f] active:scale-[0.985] p-5 text-left text-emerald-300 border border-emerald-400/35 hover:border-emerald-400/60 flex items-center justify-between transition"
+          className="tactile app-primary w-full p-5 text-left flex items-center justify-between"
         >
           <span>
             <b className="block text-lg font-extrabold tracking-tight">Start workout</b>
@@ -1651,7 +1813,7 @@ function WorkoutTab({
           ) : (
             <div className="grid sm:grid-cols-2 gap-3">
               {templates.map((t) => (
-                <Card key={t.id} className="app-card-interactive flex flex-col">
+                <Card key={t.id} className="flex flex-col">
                   <div className="flex items-center gap-2">
                     <span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || "bg-emerald-400"}`} />
                     <span className="text-[10px] app-muted uppercase tracking-wider font-bold">{t.split}</span>
@@ -1674,8 +1836,9 @@ function WorkoutTab({
   }
 
   return (
-    <div className="space-y-4 max-w-3xl mx-auto view-enter">
-      <div className="sticky top-16 z-30 bg-[#090b0a]/92 backdrop-blur-xl border-b border-white/[0.07] pb-3.5 pt-2.5 space-y-3 -mx-3 px-3 sm:mx-0 sm:px-0">
+    <div className="space-y-4 max-w-2xl mx-auto view-enter">
+      <PRConfetti burst={prBurst} />
+      <div className="sticky top-16 z-30 bg-[#090a0a]/92 backdrop-blur-xl border-b border-white/[0.07] pb-3.5 pt-2.5 space-y-3 -mx-3 px-3 sm:mx-0 sm:px-0">
         {editingId && (
           <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-lg px-2.5 py-1">
             Editing previous workout · {session.date}
@@ -1697,7 +1860,7 @@ function WorkoutTab({
             {!editingId && (
               <button
                 onClick={session.pausedAt ? resumeWorkout : pauseWorkout}
-                className={`mt-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border transition active:scale-95 ${session.pausedAt ? "bg-emerald-400 text-[#07140b] border-emerald-300" : "bg-[#171b19] text-amber-200 border-white/10 hover:border-amber-300/40"}`}
+                className={`tactile mt-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border ${session.pausedAt ? "bg-emerald-400 text-[#07140b] border-emerald-300" : "bg-[#171a19] text-amber-200 border-white/10"}`}
               >
                 {session.pausedAt ? "▶ Resume" : "Ⅱ Pause"}
               </button>
@@ -1707,16 +1870,13 @@ function WorkoutTab({
         {session.pausedAt && (
           <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.08] px-3.5 py-2.5 text-xs text-amber-100 flex items-center justify-between gap-2 view-enter">
             <span>Workout paused · Your progress is safe while you browse.</span>
-            <button onClick={resumeWorkout} className="font-bold underline shrink-0">Resume workout</button>
+            <button onClick={resumeWorkout} className="tactile font-bold underline shrink-0">Resume workout</button>
           </div>
         )}
         <div className="flex items-center gap-3 text-xs app-muted">
           <span className="font-bold tabular-nums text-zinc-300">{doneSets}/{totalSets} sets</span>
           <div className="flex-1 h-2 bg-zinc-800/90 rounded-full overflow-hidden">
-            <div
-              className="progress-fill h-full bg-emerald-400 rounded-full"
-              style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }}
-            />
+            <div className="progress-fill h-full bg-emerald-400 rounded-full" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1725,15 +1885,15 @@ function WorkoutTab({
             <button
               key={p}
               onClick={() => setRest({ preset: p, left: 0 })}
-              className={`px-2.5 py-1 rounded-lg font-bold transition active:scale-95 ${rest.preset === p ? "bg-amber-400 text-zinc-950" : "bg-[#171b19] text-zinc-400 border border-white/[0.06] hover:text-zinc-200"}`}
+              className={`tactile px-2.5 py-1 rounded-lg font-bold ${rest.preset === p ? "bg-amber-400 text-zinc-950" : "bg-[#171a19] text-zinc-400 border border-white/[0.06]"}`}
             >
               {p}s
             </button>
           ))}
-          <span className={`font-mono font-bold ml-auto px-2.5 py-1 rounded-lg tabular-nums transition ${rest.left > 0 ? "bg-amber-400/15 text-amber-300 border border-amber-400/30" : "text-zinc-400"}`}>
+          <span className={`font-mono font-bold ml-auto px-2.5 py-1 rounded-lg tabular-nums ${rest.left > 0 ? "bg-amber-400/15 text-amber-300 border border-amber-400/30" : "text-zinc-400"}`}>
             {rest.left > 0 ? `Rest ${mmss(rest.left)}` : "Ready"}
           </span>
-          <button className="app-muted hover:text-zinc-200 underline transition" onClick={() => setRest({ ...rest, left: 0 })}>reset</button>
+          <button className="tactile app-muted hover:text-zinc-200 underline" onClick={() => setRest({ ...rest, left: 0 })}>reset</button>
         </div>
       </div>
 
@@ -1756,13 +1916,13 @@ function WorkoutTab({
                 <b className="flex-1 min-w-[8rem] text-base tracking-tight">{e.name}</b>
                 <button
                   onClick={() => setEx(ei, { bw: !e.bw })}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition active:scale-95 ${e.bw ? "bg-emerald-400/15 text-emerald-300 border-emerald-400/30" : "bg-[#171b19] text-zinc-400 border-white/[0.06]"}`}
+                  className={`tactile text-xs font-semibold px-2.5 py-1.5 rounded-lg border ${e.bw ? "bg-emerald-400/15 text-emerald-300 border-emerald-400/30" : "bg-[#171a19] text-zinc-400 border-white/[0.06]"}`}
                 >
                   {e.bw ? "Bodyweight ✓" : "BW?"}
                 </button>
                 <button
                   onClick={() => setEx(ei, { skipped: !e.skipped })}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[#171b19] text-zinc-300 border border-white/[0.06] hover:bg-zinc-800 transition active:scale-95"
+                  className="tactile text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[#171a19] text-zinc-300 border border-white/[0.06]"
                 >
                   {e.skipped ? "Unskip" : "Skip"}
                 </button>
@@ -1770,7 +1930,7 @@ function WorkoutTab({
                   onClick={() => removeEx(ei)}
                   aria-label={`Delete ${e.name} from workout`}
                   title="Delete exercise"
-                  className="p-2 rounded-lg bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border border-rose-500/15 transition active:scale-95"
+                  className="tactile p-2 rounded-lg bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border border-rose-500/15"
                 >
                   <Trash2 size={15} />
                 </button>
@@ -1829,7 +1989,7 @@ function WorkoutTab({
                       </div>
                       <button
                         onClick={() => logSet(ei, si, s)}
-                        className={`h-9 rounded-xl flex items-center justify-center gap-1 text-xs font-bold transition active:scale-95 ${s.done ? "app-done set-log-success" : "bg-[#121f16] text-emerald-300 border border-emerald-400/30 hover:border-emerald-400/55"}`}
+                        className={`tactile h-9 rounded-xl flex items-center justify-center gap-1 text-xs font-bold ${s.done ? "app-done set-log-success" : "bg-[#132519] text-emerald-300 border border-emerald-400/35"}`}
                       >
                         <Check size={14} strokeWidth={2.75} />
                         {s.done ? "Done" : "Log"}
@@ -1850,12 +2010,12 @@ function WorkoutTab({
 
       <button
         onClick={() => setExercisePicker(true)}
-        className="w-full rounded-2xl border border-dashed border-emerald-400/30 bg-emerald-400/[0.03] hover:bg-emerald-400/[0.07] active:scale-[0.99] p-4 flex items-center justify-center gap-2 text-sm font-bold text-emerald-300 transition"
+        className="tactile w-full rounded-2xl border border-dashed border-emerald-400/30 bg-emerald-400/[0.03] hover:bg-emerald-400/[0.07] p-4 flex items-center justify-center gap-2 text-sm font-bold text-emerald-300"
       >
         <Plus size={17} /> Add exercise
       </button>
 
-      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#101312]/95 backdrop-blur-xl p-2 shadow-2xl">
+      <div className="sticky bottom-3 flex gap-2 rounded-2xl border border-white/10 bg-[#101211]/95 backdrop-blur-xl p-2 shadow-2xl">
         <Ghost
           className="flex-1"
           onClick={() => {
@@ -1920,19 +2080,48 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
   const particles = Array.from({ length: 44 }, (_, i) => {
     const angle = (Math.PI * 2 * i) / 44;
     const distance = 128 + (i % 5) * 28;
-    return { i, sx: `${Math.cos(angle) * distance}px`, sy: `${Math.sin(angle) * distance}px`, delay: `${(i % 11) * 22}ms` };
+    return { i, sx: `${Math.cos(angle) * distance}px`, sy: `${Math.sin(angle) * distance}px`, delay: `${(i % 11) * 20}ms` };
   });
+  const confettiColors = ["#eaffef", "#86efac", "#facc15", "#ffffff", "#34d399"];
+  const confetti = Array.from({ length: 52 }, (_, i) => ({
+    i,
+    left: `${(i * 19) % 100}%`,
+    dx: `${((i % 7) - 3) * 28}px`,
+    rot: `${(i % 2 === 0 ? 1 : -1) * (360 + (i % 4) * 180)}deg`,
+    dur: `${2.1 + (i % 5) * 0.35}s`,
+    delay: `${(i % 10) * 90}ms`,
+    w: i % 3 === 0 ? 9 : 6,
+    h: i % 2 === 0 ? 5 : 10,
+    color: confettiColors[i % confettiColors.length],
+  }));
   const board = [...leaderboardRows].sort((a, b) => b.consistency - a.consistency);
   const myRow = board.find((r) => r.uid === summary.uid);
   return (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#06823e] text-[#061b0e] workout-success-screen">
+      {confetti.map((c) => (
+        <span
+          key={c.i}
+          className="finish-confetti"
+          style={{
+            left: c.left,
+            width: `${c.w}px`,
+            height: `${c.h}px`,
+            background: c.color,
+            "--dx": c.dx,
+            "--rot": c.rot,
+            "--dur": c.dur,
+            "--delay": c.delay,
+          }}
+        />
+      ))}
       <div className="min-h-full w-full flex flex-col items-center justify-start px-4 py-8 sm:py-12">
         <div className="relative mx-auto w-56 h-48 flex items-center justify-center shrink-0">
           {particles.map((p) => (
             <span key={p.i} className="workout-success-particle" style={{ "--sx": p.sx, "--sy": p.sy, animationDelay: p.delay }} />
           ))}
           <span className="workout-success-ring" />
-          <div className="relative z-10 w-28 h-28 rounded-full bg-[#eaffef] shadow-[0_0_0_14px_rgba(234,255,239,0.14),0_0_80px_rgba(234,255,239,0.65)] flex items-center justify-center workout-success-tick">
+          <span className="workout-success-ring-2" />
+          <div className="relative z-10 w-28 h-28 rounded-full bg-[#eaffef] shadow-[0_0_0_14px_rgba(234,255,239,0.16),0_0_90px_rgba(234,255,239,0.72)] flex items-center justify-center workout-success-tick">
             <svg viewBox="0 0 64 64" className="w-16 h-16" fill="none">
               <path d="M12 33L26 47L53 17" stroke="#06823e" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" className="workout-success-check" />
             </svg>
@@ -1963,7 +2152,7 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
                 <div
                   key={`${e.name}-${i}`}
                   className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center rounded-xl bg-white/[0.05] border border-white/[0.05] px-3.5 py-3 text-xs sm:text-sm workout-success-exercise"
-                  style={{ animationDelay: `${1.4 + i * 0.1}s`, "--strike-delay": `${1.65 + i * 0.1}s` }}
+                  style={{ animationDelay: `${1.3 + i * 0.09}s`, "--strike-delay": `${1.55 + i * 0.09}s` }}
                 >
                   <span className="font-bold text-white/70 truncate"><span className="strike-line">{e.name}</span></span>
                   <span className="text-emerald-100 whitespace-nowrap tabular-nums">reps: {reps || 0}</span>
@@ -1992,7 +2181,7 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
                   <XAxis dataKey="profile.name" tick={{ fill: "#c4d9ca", fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={48} />
                   <YAxis tick={{ fill: "#9bb4a2", fontSize: 10 }} />
                   <Tooltip contentStyle={{ background: "#101612", border: "1px solid #28613a", borderRadius: 12, color: "#fff" }} formatter={(v) => [`${fmt(v)} pts`, "Consistency"]} labelFormatter={(label) => label} />
-                  <Bar dataKey="consistency" radius={[7, 7, 0, 0]} animationDuration={1600} animationEasing="ease-out">
+                  <Bar dataKey="consistency" radius={[7, 7, 0, 0]} animationDuration={1500} animationEasing="ease-out">
                     {board.map((r) => (
                       <Cell key={r.uid} fill={r.uid === summary.uid ? "#86efac" : "#22683e"} stroke={r.uid === summary.uid ? "#eaffef" : "none"} strokeWidth={2} />
                     ))}
@@ -2006,7 +2195,7 @@ function WorkoutCelebration({ summary, leaderboardRows = [], onClose }) {
           <p className="text-[11px] text-white/45 mt-2">The chart refreshes automatically as the leaderboard receives your saved workout.</p>
         </div>
         <button
-          className="mt-7 rounded-xl bg-[#eaffef] text-[#06572a] font-black tracking-wide px-8 py-3.5 shadow-xl hover:scale-[1.03] active:scale-[0.97] transition workout-success-button"
+          className="tactile mt-7 rounded-xl bg-[#eaffef] text-[#06572a] font-black tracking-wide px-8 py-3.5 shadow-xl workout-success-button"
           onClick={onClose}
         >
           BACK TO DASHBOARD
@@ -2047,7 +2236,7 @@ function Wrap({ secs, startedAt, pausedAt, pausedSeconds = 0, editing, savedEnde
   return (
     <Modal title="Wrap up" onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0c0f0d] p-4 space-y-2.5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e0d] p-4 space-y-2.5">
           <div className="flex justify-between text-sm"><span className="app-muted">Started</span><b className="text-emerald-300 tabular-nums">{clockTime(startedAt)}</b></div>
           <div className="flex justify-between text-sm"><span className="app-muted">Ended</span><b className="text-emerald-300 tabular-nums">{editing ? clockTime(savedEndedAt) : clockTime(endedAt)}</b></div>
           <div className="flex justify-between text-sm border-t border-white/[0.07] pt-2.5"><span className="app-muted">Workout duration</span><b className="font-mono text-emerald-300 tabular-nums">{mmss(durationSeconds)}</b></div>
@@ -2057,7 +2246,7 @@ function Wrap({ secs, startedAt, pausedAt, pausedSeconds = 0, editing, savedEnde
             <button
               key={i}
               onClick={() => setI(i)}
-              className={`py-2.5 rounded-xl text-xs transition active:scale-95 ${intensity === i ? "bg-[#13291b] text-emerald-300 border border-emerald-400/45 font-bold" : "bg-[#171b19] text-zinc-400 border border-white/[0.06]"}`}
+              className={`tactile py-2.5 rounded-xl text-xs ${intensity === i ? "bg-[#132519] text-emerald-300 border border-emerald-400/45 font-bold" : "bg-[#171a19] text-zinc-400 border border-white/[0.06]"}`}
             >
               {i}
             </button>
@@ -2096,47 +2285,34 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
   const [quote] = useState(() => PROFILE_QUOTES[Math.floor(Math.random() * PROFILE_QUOTES.length)]);
   const [startDate, setStartDate] = useState(today());
   const [chooseStart, setChooseStart] = useState(false);
-  const mine = workouts.filter((w) => w.uid === me.uid).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
-  const last = mine[0];
+  const mine = workouts.filter((w) => w.uid === me.uid);
   const ranked = [...rows].sort((a, b) => b.consistency - a.consistency);
   const rank = Math.max(1, ranked.findIndex((r) => r.uid === me.uid) + 1);
   const isLeader = rank === 1 && (me.consistency || 0) > 0;
   const displayDate = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const startFreestyle = () => { setChooseStart(false); onDeploy(null, startDate); };
   const startTemplate = (t) => { setChooseStart(false); onDeploy(t, startDate); };
-  const sessionRow = (w) => (
-    <div key={w.id} className="app-card app-card-interactive px-4 py-3.5 flex items-center gap-3.5">
-      <div className="w-10 h-10 rounded-xl bg-emerald-400/10 border border-emerald-400/20 grid place-items-center text-emerald-300 shrink-0"><Dumbbell size={17} /></div>
-      <div className="min-w-0 flex-1">
-        <b className="block truncate text-sm text-zinc-100">{w.title || "Workout"}</b>
-        <p className="app-muted text-xs mt-0.5 tabular-nums">
-          {new Date(w.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · {w.exercises?.length || 0} exercises · {w.duration || 0} min{w.startClock && w.endClock ? ` · ${w.startClock}–${w.endClock}` : ""}
-        </p>
-      </div>
-      <span className="text-xs text-emerald-300 font-bold whitespace-nowrap tabular-nums">{fmt(w.volume || 0)} kg</span>
-    </div>
-  );
   return (
-    <div className="max-w-3xl mx-auto space-y-6 view-enter">
-      <header className="pt-1 space-y-1.5">
+    <div className="max-w-xl mx-auto space-y-6 pt-2 view-enter">
+      <header className="space-y-1.5">
         <p className="text-xs font-semibold uppercase tracking-wider app-muted">{displayDate}</p>
         <p className="text-xl sm:text-2xl font-black tracking-tight text-emerald-300">“{quote}”</p>
       </header>
 
-      <section className="app-card p-4 sm:p-5">
-        <div className="flex items-center gap-3.5">
+      <section className="app-card p-5">
+        <div className="flex items-center gap-4">
           <Avatar p={profile} size="w-14 h-14" text="text-2xl" />
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-black truncate tracking-tight">{profile.name}</h1>
-            <button className="text-sm text-emerald-300/90 hover:text-emerald-200 font-semibold mt-0.5 transition" onClick={() => onProfile(me.uid)}>
+            <button className="tactile text-sm text-emerald-300/90 hover:text-emerald-200 font-semibold mt-0.5" onClick={() => onProfile(me.uid)}>
               {isLeader ? (crown.title || "Leaderboard Champion") : `#${rank} on the leaderboard`}
               {isLeader && <span className="ml-2 text-amber-300">♛</span>}
             </button>
           </div>
           <div className="text-right">
-            <p className="app-muted text-[10px] uppercase tracking-wider font-bold">Total sessions</p>
+            <p className="app-muted text-[10px] uppercase tracking-wider font-bold">Sessions</p>
             <div className="flex items-center justify-end gap-1.5 mt-1">
-              {me.streak > 0 && <Flame size={20} className="text-amber-400 fill-amber-400" />}
+              {me.streak > 0 && <Flame size={19} className="text-amber-400 fill-amber-400" />}
               <span className="text-3xl font-black tabular-nums leading-none">{me.total || mine.length}</span>
               {me.streak > 0 && <span className="text-sm font-bold text-amber-300 tabular-nums">{me.streak}🔥</span>}
             </div>
@@ -2145,63 +2321,17 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
         </div>
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-2.5">
         <div className="flex gap-2.5">
           <Primary className="flex-1 min-h-14 text-base font-extrabold inline-flex items-center justify-center gap-2" onClick={() => setChooseStart(true)}>
             <Play size={18} fill="currentColor" /> Start workout
           </Primary>
           <label className="app-card px-3.5 min-w-[138px] flex flex-col justify-center gap-1 cursor-pointer">
-            <span className="text-[10px] app-muted uppercase tracking-wider font-bold">Workout date</span>
+            <span className="text-[10px] app-muted uppercase tracking-wider font-bold">Date</span>
             <input aria-label="Workout date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-transparent text-sm font-bold text-zinc-100 w-full outline-none tabular-nums" />
           </label>
         </div>
-        <p className="text-[11px] app-muted">By default, workouts are logged for today. Choose another date before starting to backdate a session.</p>
-      </section>
-
-      {last && (
-        <section className="space-y-3">
-          <div>
-            <p className="app-kicker">Last workout</p>
-            <h2 className="text-lg font-extrabold mt-0.5 tracking-tight">{last.title || "Workout"}</h2>
-          </div>
-          <Card>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm app-muted">{new Date(last.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</p>
-              <span className="text-xs text-emerald-300 font-bold bg-emerald-400/10 border border-emerald-400/20 px-2.5 py-1 rounded-lg tabular-nums">{last.duration || 0} min</span>
-            </div>
-            {last.startClock && last.endClock && <p className="text-xs text-zinc-500 mt-1 tabular-nums">{last.startClock} – {last.endClock}</p>}
-            <div className="grid grid-cols-3 gap-2.5 mt-4">
-              <div className="rounded-xl bg-[#0c0f0d] border border-white/[0.05] p-3">
-                <b className="text-xl font-black tabular-nums">{last.exercises?.length || 0}</b>
-                <p className="text-[10px] app-muted uppercase tracking-wider mt-0.5">Exercises</p>
-              </div>
-              <div className="rounded-xl bg-[#0c0f0d] border border-white/[0.05] p-3">
-                <b className="text-xl font-black tabular-nums">{(last.exercises || []).reduce((n, e) => n + (e.sets || []).length, 0)}</b>
-                <p className="text-[10px] app-muted uppercase tracking-wider mt-0.5">Sets</p>
-              </div>
-              <div className="rounded-xl bg-[#0c0f0d] border border-white/[0.05] p-3">
-                <b className="text-xl font-black tabular-nums">{fmt(last.volume || 0)}</b>
-                <p className="text-[10px] app-muted uppercase tracking-wider mt-0.5">Volume</p>
-              </div>
-            </div>
-            <p className="text-xs app-muted mt-4 leading-5">{(last.exercises || []).map((e) => e.name).join(" · ")}</p>
-          </Card>
-        </section>
-      )}
-
-      <section className="space-y-3">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="app-kicker">Training history</p>
-            <h2 className="text-lg font-extrabold mt-0.5 tracking-tight">Last 4 sessions</h2>
-          </div>
-          <span className="text-xs app-muted tabular-nums">{mine.length} total</span>
-        </div>
-        {mine.length ? (
-          <div className="space-y-2.5">{mine.slice(0, 4).map(sessionRow)}</div>
-        ) : (
-          <Card><p className="text-sm app-muted">No workouts logged yet. Your first session starts here.</p></Card>
-        )}
+        <p className="text-[11px] app-muted">Workouts log for today by default. Pick another date to backdate.</p>
       </section>
 
       {chooseStart && (
@@ -2210,7 +2340,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
             <p className="text-sm app-muted">
               Choose how you want to train on {new Date(startDate + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.
             </p>
-            <button onClick={startFreestyle} className="w-full rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] hover:bg-emerald-400/[0.12] active:scale-[0.985] p-4 text-left transition">
+            <button onClick={startFreestyle} className="tactile w-full rounded-2xl border border-emerald-400/35 bg-emerald-400/[0.08] p-4 text-left">
               <b className="block text-emerald-200">Freestyle workout</b>
               <span className="text-xs app-muted">Build your session exercise by exercise.</span>
             </button>
@@ -2220,7 +2350,7 @@ function ProfileTab({ me, profile, workouts, rows, crown, templates, onDeploy, o
                 <button
                   key={t.id}
                   onClick={() => startTemplate(t)}
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#161a18] hover:border-emerald-400/35 active:scale-[0.985] p-3.5 text-left flex items-center justify-between transition"
+                  className="tactile w-full rounded-xl border border-white/[0.08] bg-[#161918] hover:border-emerald-400/35 p-3.5 text-left flex items-center justify-between"
                 >
                   <span>
                     <b className="block text-sm text-zinc-100">{t.name}</b>
@@ -2246,11 +2376,11 @@ function TemplatesTab({ uid, templates, customExercises = [], onDeploy }) {
   };
   const blank = { name: "New Template", split: "Push", color: "emerald", exercises: [ex("Bench Press")] };
   return (
-    <div className="space-y-5 max-w-3xl mx-auto view-enter">
+    <div className="space-y-5 max-w-2xl mx-auto view-enter">
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="app-kicker">Routines</p>
-          <h1 className="app-title text-2xl font-black mt-0.5">Workout templates</h1>
+          <h1 className="app-title text-2xl font-black mt-0.5">Templates</h1>
         </div>
         <Primary onClick={() => setEdit(blank)} className="inline-flex items-center gap-1.5"><Plus size={16} /> New template</Primary>
       </div>
@@ -2264,15 +2394,15 @@ function TemplatesTab({ uid, templates, customExercises = [], onDeploy }) {
       </Card>
       <div className="grid sm:grid-cols-2 gap-3.5">
         {templates.map((t) => (
-          <Card key={t.id} className="app-card-interactive flex flex-col">
+          <Card key={t.id} className="flex flex-col">
             <div className="flex items-center gap-2">
               <span className={`w-2.5 h-2.5 rounded-full ${TAGCLS[t.color] || "bg-emerald-400"}`} />
               <b className="truncate">{t.name}</b>
               <span className="text-[10px] font-bold uppercase tracking-wider app-muted">{t.split}</span>
               <div className="ml-auto flex gap-0.5">
-                <button className="p-2 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 transition" onClick={() => setEdit(t)}><Pencil size={15} /></button>
-                <button className="p-2 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 transition" onClick={() => { const { id, ...r } = t; addDoc(priv(uid), { ...r, name: r.name + " (copy)" }); }}><Copy size={15} /></button>
-                <button className="p-2 rounded-lg hover:bg-rose-500/10 text-rose-400 transition" onClick={() => deleteDoc(doc(priv(uid), t.id))}><Trash2 size={15} /></button>
+                <button className="tactile p-2 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100" onClick={() => setEdit(t)}><Pencil size={15} /></button>
+                <button className="tactile p-2 rounded-lg hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100" onClick={() => { const { id, ...r } = t; addDoc(priv(uid), { ...r, name: r.name + " (copy)" }); }}><Copy size={15} /></button>
+                <button className="tactile p-2 rounded-lg hover:bg-rose-500/10 text-rose-400" onClick={() => deleteDoc(doc(priv(uid), t.id))}><Trash2 size={15} /></button>
               </div>
             </div>
             <p className="text-xs app-muted my-3 leading-relaxed">
@@ -2330,12 +2460,12 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
             <button
               key={c}
               onClick={() => setD({ ...d, color: c })}
-              className={`w-7 h-7 rounded-full transition active:scale-90 ${TAGCLS[c]} ${d.color === c ? "ring-2 ring-white scale-110" : "opacity-75 hover:opacity-100"}`}
+              className={`tactile w-7 h-7 rounded-full ${TAGCLS[c]} ${d.color === c ? "ring-2 ring-white scale-110" : "opacity-75 hover:opacity-100"}`}
             />
           ))}
         </div>
         {d.exercises.map((e, i) => (
-          <div key={i} className="bg-[#161a18] border border-white/[0.06] rounded-2xl p-3.5 space-y-2.5">
+          <div key={i} className="bg-[#161918] border border-white/[0.06] rounded-2xl p-3.5 space-y-2.5">
             <div className="flex gap-2 items-center">
               <div className="flex-1 min-w-0">
                 {editingExerciseIndex === i ? (
@@ -2355,7 +2485,7 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
                 type="button"
                 title="Edit exercise name"
                 aria-label={`Edit ${e.name}`}
-                className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-zinc-100 transition"
+                className="tactile p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-zinc-100"
                 onClick={() => setEditingExerciseIndex(editingExerciseIndex === i ? null : i)}
               >
                 <Pencil size={15} />
@@ -2364,7 +2494,7 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
                 type="button"
                 title="Delete exercise"
                 aria-label={`Delete ${e.name} from template`}
-                className="p-2 rounded-lg hover:bg-rose-500/10 text-rose-400 transition"
+                className="tactile p-2 rounded-lg hover:bg-rose-500/10 text-rose-400"
                 onClick={() => {
                   if (window.confirm(`Remove ${e.name} from this template?`)) {
                     setD((old) => ({ ...old, exercises: old.exercises.filter((_, j) => j !== i) }));
@@ -2386,7 +2516,7 @@ function TemplateEditor({ uid, customExercises = [], t, onSave, onClose }) {
           </div>
         ))}
         <button
-          className="w-full rounded-xl border border-dashed border-emerald-400/30 bg-emerald-400/[0.04] hover:bg-emerald-400/[0.08] p-3 flex items-center justify-center gap-2 text-sm font-bold text-emerald-300 transition"
+          className="tactile w-full rounded-xl border border-dashed border-emerald-400/30 bg-emerald-400/[0.04] hover:bg-emerald-400/[0.08] p-3 flex items-center justify-center gap-2 text-sm font-bold text-emerald-300"
           onClick={() => setPickerOpen(true)}
         >
           <Plus size={16} /> Add exercise
@@ -2421,33 +2551,17 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
   const ym = iso(m).slice(0, 7);
   const inMonth = workouts.filter((w) => w.date.startsWith(ym));
   const mine = inMonth.filter((w) => w.uid === uid);
-  const st = useMemo(() => computeStats(uid, profiles[uid], workouts, restDays), [uid, profiles, workouts, restDays]);
   const first = m.getDay();
   const n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
   const cells = [...Array(first).fill(null), ...Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`)];
   const goalN = 4 * goal;
-  const myRestInMonth = restDays.filter((r) => r.uid === uid && r.date.startsWith(ym));
   const selectedRestDay = restDays.find((r) => r.uid === uid && r.date === sel);
   const selectedHasWorkout = workouts.some((w) => w.uid === uid && w.date === sel);
   const adjacentRestDay = restDays.some((r) => r.uid === uid && (r.date === addDays(sel, -1) || r.date === addDays(sel, 1)));
   const canLogRestDay = sel <= today() && !selectedHasWorkout && !selectedRestDay && !adjacentRestDay;
 
   return (
-    <div className="space-y-5 max-w-3xl mx-auto view-enter">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-        {[
-          ["This month", mine.length, "text-emerald-400"],
-          ["Rest days", myRestInMonth.length, "text-sky-300"],
-          ["Streak", st.streak, "text-amber-400"],
-          ["PRs", mine.reduce((a, w) => a + (w.prs || 0), 0), "text-cyan-400"],
-        ].map(([l, v, c]) => (
-          <Card key={l} className="!p-3.5">
-            <div className={`text-2xl font-black tabular-nums ${c}`}>{v}</div>
-            <div className="text-[11px] app-muted font-semibold mt-0.5">{l}</div>
-          </Card>
-        ))}
-      </div>
-
+    <div className="space-y-5 max-w-2xl mx-auto view-enter">
       <div>
         <div className="flex justify-between text-xs app-muted mb-1.5 font-semibold">
           <span>Monthly goal</span>
@@ -2465,12 +2579,12 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
         <Ghost className="!px-3 text-xs" onClick={() => { const t = new Date(); setM(new Date(t.getFullYear(), t.getMonth(), 1)); setSel(today()); }}>Today</Ghost>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#111413] border border-white/[0.06]">
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#111312] border border-white/[0.06]">
         {[["me", "My workouts"], ["squad", "Squad view"]].map(([k, l]) => (
           <button
             key={k}
             onClick={() => setScope(k)}
-            className={`py-2 rounded-xl text-sm font-bold transition ${scope === k ? "bg-[#17281d] text-emerald-300 border border-emerald-400/35" : "text-zinc-400 hover:text-zinc-200"}`}
+            className={`tactile py-2 rounded-xl text-sm font-bold ${scope === k ? "bg-[#17281d] text-emerald-300 border border-emerald-400/35" : "text-zinc-400 hover:text-zinc-200"}`}
           >
             {l}
           </button>
@@ -2489,7 +2603,7 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
             <button
               key={d}
               onClick={() => setSel(d)}
-              className={`cal-cell aspect-square rounded-xl p-1 flex flex-col items-center justify-between text-xs border ${sel === d ? "border-emerald-400 ring-2 ring-emerald-400/30" : "border-white/[0.05]"} ${d === today() ? "bg-[#1a201d]" : "bg-[#111413]"} ${scope === "me" && ws.length ? "!bg-emerald-400/15 !border-emerald-400/30" : ""} ${isRestDay ? "!bg-sky-400/15 !border-sky-400/30" : ""}`}
+              className={`tactile aspect-square rounded-xl p-1 flex flex-col items-center justify-between text-xs border ${sel === d ? "border-emerald-400 ring-2 ring-emerald-400/30" : "border-white/[0.05]"} ${d === today() ? "bg-[#1a1f1c]" : "bg-[#111312]"} ${scope === "me" && ws.length ? "!bg-emerald-400/15 !border-emerald-400/30" : ""} ${isRestDay ? "!bg-sky-400/15 !border-sky-400/30" : ""}`}
             >
               <span className="text-zinc-200 font-bold tabular-nums">{+d.slice(8)}</span>
               {scope === "me" ? (
@@ -2514,12 +2628,12 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
         <div className="flex flex-wrap items-center gap-2 mb-3.5">
           <b className="text-base tabular-nums">{sel}</b>
           <button
-            className="ml-auto text-xs rounded-xl px-3 py-2 border border-emerald-400/30 text-emerald-300 bg-emerald-400/10 hover:bg-emerald-400/15 font-bold transition active:scale-95"
+            className="tactile ml-auto text-xs rounded-xl px-3 py-2 border border-emerald-400/30 text-emerald-300 bg-emerald-400/10 font-bold"
             onClick={() => setImportOpen(true)}
           >
             Import FitNotes CSV
           </button>
-          <Primary className="!py-2 text-xs" onClick={() => onDeploy(sel)}>Quick-deploy for this date</Primary>
+          <Primary className="!py-2 text-xs" onClick={() => onDeploy(sel)}>Quick-deploy</Primary>
         </div>
 
         {scope === "me" && (
@@ -2527,25 +2641,25 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
             {selectedRestDay ? (
               <>
                 <span className="text-xs rounded-xl px-3 py-2 bg-sky-400/10 border border-sky-300/25 text-sky-200 font-bold">✓ Rest day logged</span>
-                <button className="text-xs text-rose-300 hover:text-rose-200 px-2 py-2 transition" onClick={() => onDeleteRestDay(selectedRestDay)}>Remove rest day</button>
+                <button className="tactile text-xs text-rose-300 hover:text-rose-200 px-2 py-2" onClick={() => onDeleteRestDay(selectedRestDay)}>Remove rest day</button>
               </>
             ) : (
               <button
                 disabled={!canLogRestDay}
                 title={adjacentRestDay ? "Only one rest day in a row is allowed" : selectedHasWorkout ? "A workout is already logged for this date" : sel > today() ? "Future rest days cannot be logged" : ""}
                 onClick={() => onLogRestDay(sel)}
-                className="text-xs rounded-xl px-3 py-2 border border-sky-300/25 bg-sky-400/10 text-sky-200 font-bold hover:bg-sky-400/15 transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed"
+                className="tactile text-xs rounded-xl px-3 py-2 border border-sky-300/25 bg-sky-400/10 text-sky-200 font-bold disabled:opacity-35 disabled:cursor-not-allowed"
               >
                 Log rest day
               </button>
             )}
-            <span className="text-[11px] app-muted">One consecutive rest day maximum. It keeps your streak alive.</span>
+            <span className="text-[11px] app-muted">One consecutive rest day maximum.</span>
           </div>
         )}
 
         {workouts.filter((w) => w.date === sel).map((w) => (
           <div key={w.id} className="border-t border-white/[0.07] py-3 text-sm space-y-1.5">
-            <button className="flex items-center gap-2 hover:opacity-85 transition" onClick={() => onProfile(w.uid)}>
+            <button className="tactile flex items-center gap-2" onClick={() => onProfile(w.uid)}>
               <Avatar p={profiles[w.uid]} size="w-6 h-6" text="text-xs" />
               <b>{profiles[w.uid]?.name}</b>
             </button>
@@ -2558,21 +2672,21 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
               </div>
               {w.uid === uid && (
                 <div className="flex items-center gap-1.5">
-                  <button onClick={() => onEdit(w)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-bold hover:bg-emerald-400/20 transition">
+                  <button onClick={() => onEdit(w)} className="tactile inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-emerald-300 font-bold">
                     <Pencil size={12} /> Edit
                   </button>
                   {deleteTarget === w.id ? (
                     <>
                       <button
                         onClick={async () => { await onDelete(w); setDeleteTarget(null); }}
-                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold"
+                        className="tactile inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold"
                       >
                         <Trash2 size={12} /> Confirm
                       </button>
-                      <button onClick={() => setDeleteTarget(null)} className="text-xs app-muted px-1.5">Cancel</button>
+                      <button onClick={() => setDeleteTarget(null)} className="tactile text-xs app-muted px-1.5">Cancel</button>
                     </>
                   ) : (
-                    <button onClick={() => setDeleteTarget(w.id)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 font-bold hover:bg-rose-500/20 transition">
+                    <button onClick={() => setDeleteTarget(w.id)} className="tactile inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 font-bold">
                       <Trash2 size={12} /> Delete
                     </button>
                   )}
@@ -2588,7 +2702,7 @@ function CalendarTab({ uid, workouts, restDays = [], profiles, templates, goal, 
         {!workouts.some((w) => w.date === sel) && !selectedRestDay && <p className="text-sm app-muted py-1">No workouts logged this day.</p>}
         <div className="flex flex-wrap gap-2 mt-3">
           {templates.slice(0, 4).map((t) => (
-            <button key={t.id} onClick={() => onDeploy(sel)} className="text-xs px-3 py-1.5 rounded-full bg-[#171b19] border border-white/[0.07] text-zinc-300 hover:border-emerald-400/35 transition">
+            <button key={t.id} onClick={() => onDeploy(sel)} className="tactile text-xs px-3 py-1.5 rounded-full bg-[#171a19] border border-white/[0.07] text-zinc-300 hover:border-emerald-400/35">
               {t.name}
             </button>
           ))}
@@ -2648,7 +2762,7 @@ function FitNotesImportModal({ uid, workouts, onClose, onImport }) {
         <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-3.5 text-xs text-emerald-100">
           Importing into your currently signed-in Sieben profile. Only sessions from <b>December 2026 onward</b> are included.
         </div>
-        <label className="block rounded-2xl border border-dashed border-zinc-600 p-5 text-center cursor-pointer hover:border-emerald-400/60 transition">
+        <label className="tactile block rounded-2xl border border-dashed border-zinc-600 p-5 text-center cursor-pointer hover:border-emerald-400/60">
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => readFile(e.target.files?.[0])} />
           <span className="text-sm font-bold text-emerald-300">Choose FitNotes CSV</span>
           <span className="block text-xs app-muted mt-1">{fileName || "Select the export file from your device"}</span>
@@ -2657,13 +2771,13 @@ function FitNotesImportModal({ uid, workouts, onClose, onImport }) {
         {sessions && (
           <>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-[#161a18] border border-white/[0.06] p-2.5"><b className="block text-xl tabular-nums">{sessions.length}</b><span className="text-[10px] app-muted">Sessions found</span></div>
-              <div className="rounded-xl bg-[#161a18] border border-white/[0.06] p-2.5"><b className="block text-xl text-emerald-300 tabular-nums">{available.length}</b><span className="text-[10px] app-muted">Ready to import</span></div>
-              <div className="rounded-xl bg-[#161a18] border border-white/[0.06] p-2.5"><b className="block text-xl text-amber-300 tabular-nums">{skipped.length}</b><span className="text-[10px] app-muted">Already logged</span></div>
+              <div className="rounded-xl bg-[#161918] border border-white/[0.06] p-2.5"><b className="block text-xl tabular-nums">{sessions.length}</b><span className="text-[10px] app-muted">Sessions found</span></div>
+              <div className="rounded-xl bg-[#161918] border border-white/[0.06] p-2.5"><b className="block text-xl text-emerald-300 tabular-nums">{available.length}</b><span className="text-[10px] app-muted">Ready to import</span></div>
+              <div className="rounded-xl bg-[#161918] border border-white/[0.06] p-2.5"><b className="block text-xl text-amber-300 tabular-nums">{skipped.length}</b><span className="text-[10px] app-muted">Already logged</span></div>
             </div>
             <div className="max-h-64 overflow-y-auto space-y-2">
               {sessions.map((s) => (
-                <div key={s.date} className="rounded-xl bg-[#161a18] border border-white/[0.06] p-3">
+                <div key={s.date} className="rounded-xl bg-[#161918] border border-white/[0.06] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <b className="text-sm tabular-nums">{s.date}</b>
                     <span className={`text-[10px] font-bold ${existingDates.has(s.date) ? "text-amber-300" : "text-emerald-300"}`}>
@@ -2707,12 +2821,12 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
   const sorted = [...rows].sort((a, b) => b.consistency - a.consistency);
   const days = Math.ceil((new Date(end + "T23:59:59") - new Date()) / 86400000);
   return (
-    <div className="space-y-5 max-w-3xl mx-auto view-enter">
+    <div className="space-y-5 max-w-2xl mx-auto view-enter">
       <Card className="text-center">
         <div className="text-xs font-bold uppercase tracking-widest app-muted">Semester finale</div>
         <div className="text-5xl font-black text-emerald-400 mt-1 tabular-nums">{Math.max(0, days)}</div>
         <div className="text-sm text-zinc-300 mt-0.5 tabular-nums">days left · ends {end}</div>
-        <button className="text-xs underline app-muted hover:text-zinc-200 mt-2 transition" onClick={() => setEditing(!editing)}>Edit end date</button>
+        <button className="tactile text-xs underline app-muted hover:text-zinc-200 mt-2" onClick={() => setEditing(!editing)}>Edit end date</button>
         {editing && (
           <div className="mt-3 max-w-[200px] mx-auto">
             <Input type="date" className="w-full" value={end} onChange={(e) => setDoc(doc(pub("settings"), "challenge"), { semesterEnd: e.target.value })} />
@@ -2726,7 +2840,7 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
           <div className="font-black text-xl mt-1 tracking-tight">{king.profile?.name}</div>
           {crown.title && <div className="text-amber-300 italic mt-0.5">"{crown.title}"</div>}
           {iAmKing && !editTitle && (
-            <button className="text-xs underline app-muted hover:text-zinc-200 mt-2 transition" onClick={() => { setDraft(crown.title); setEditTitle(true); }}>
+            <button className="tactile text-xs underline app-muted hover:text-zinc-200 mt-2" onClick={() => { setDraft(crown.title); setEditTitle(true); }}>
               {crown.title ? "Change your title" : "Set your title"}
             </button>
           )}
@@ -2753,12 +2867,11 @@ function LeaderboardTab({ uid, rows, end, crown, onProfile }) {
       </div>
 
       <div className="grid grid-cols-3 gap-2.5 items-end">
-        {[1, 0, 2].map((i, idx) => sorted[i] && (
+        {[1, 0, 2].map((i) => sorted[i] && (
           <button
             key={i}
             onClick={() => onProfile(sorted[i].uid)}
-            style={{ animationDelay: `${idx * 70}ms` }}
-            className={`podium-card bg-[#111413] rounded-2xl p-3.5 text-center border ${i === 0 ? "border-amber-400/70 pb-8 shadow-[0_0_28px_rgba(251,191,36,0.1)]" : "border-white/[0.08]"}`}
+            className={`tactile bg-[#111312] rounded-2xl p-3.5 text-center border ${i === 0 ? "border-amber-400/70 pb-8" : "border-white/[0.08]"}`}
           >
             <div className="text-xl mb-1">{["🥇", "🥈", "🥉"][i]}</div>
             <Avatar p={sorted[i].profile} size="w-12 h-12 mx-auto" text="text-2xl" />
@@ -2821,7 +2934,7 @@ function ProfileDrawer({ row, workouts, onClose }) {
       <p className="text-xs font-bold uppercase tracking-wider app-muted mt-5 mb-2">Top estimated 1RMs</p>
       <div className="space-y-1.5">
         {tops.map(([n, v]) => (
-          <div key={n} className="flex justify-between text-sm bg-[#161a18] border border-white/[0.05] rounded-xl px-3 py-2">
+          <div key={n} className="flex justify-between text-sm bg-[#161918] border border-white/[0.05] rounded-xl px-3 py-2">
             <span>{n}</span>
             <b className="text-cyan-400 tabular-nums">{fmt(v)} kg</b>
           </div>
@@ -2830,7 +2943,7 @@ function ProfileDrawer({ row, workouts, onClose }) {
       <p className="text-xs font-bold uppercase tracking-wider app-muted mt-5 mb-2">Recent sessions</p>
       <div className="space-y-1.5">
         {workouts.filter((w) => w.uid === row.uid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map((w) => (
-          <div key={w.id} className="text-sm text-zinc-300 bg-[#161a18] border border-white/[0.05] rounded-xl px-3 py-2 tabular-nums">
+          <div key={w.id} className="text-sm text-zinc-300 bg-[#161918] border border-white/[0.05] rounded-xl px-3 py-2 tabular-nums">
             {w.date} · {w.title}
           </div>
         ))}
@@ -2843,13 +2956,13 @@ function FeedTab({ uid, workouts, profiles, crown, onProfile }) {
   const react = (w, e) => updateDoc(doc(pub("workouts"), w.id), { [`reactions.${e}`]: (w.reactions?.[e] || []).includes(uid) ? arrayRemove(uid) : arrayUnion(uid) });
   const list = [...workouts].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   if (!list.length) {
-    return <Card className="max-w-3xl mx-auto view-enter"><p className="text-sm app-muted">Nothing logged yet. Be the first to post a session.</p></Card>;
+    return <Card className="max-w-2xl mx-auto view-enter"><p className="text-sm app-muted">Nothing logged yet. Be the first to post a session.</p></Card>;
   }
   return (
-    <div className="space-y-3.5 max-w-3xl mx-auto view-enter">
+    <div className="space-y-3.5 max-w-2xl mx-auto view-enter">
       {list.map((w) => (
         <Card key={w.id}>
-          <button className="flex items-center gap-2.5 mb-2.5" onClick={() => onProfile(w.uid)}>
+          <button className="tactile flex items-center gap-2.5 mb-2.5" onClick={() => onProfile(w.uid)}>
             <Avatar p={profiles[w.uid]} />
             <div className="text-left">
               <b className="text-sm">{profiles[w.uid]?.name}</b>
@@ -2864,7 +2977,7 @@ function FeedTab({ uid, workouts, profiles, crown, onProfile }) {
           {w.note && <p className="text-sm italic app-muted mt-1">"{w.note}"</p>}
           <div className="grid grid-cols-2 gap-1.5 my-3 text-xs">
             {w.exercises.map((e, i) => (
-              <div key={i} className="bg-[#161a18] border border-white/[0.05] rounded-xl px-2.5 py-1.5 truncate">
+              <div key={i} className="bg-[#161918] border border-white/[0.05] rounded-xl px-2.5 py-1.5 truncate">
                 {e.sets.some((s) => s.pr) && <Star size={12} className="inline text-amber-400 mr-1" />}
                 {e.name} · {e.sets.length} sets
               </div>
@@ -2877,7 +2990,7 @@ function FeedTab({ uid, workouts, profiles, crown, onProfile }) {
                 <button
                   key={e}
                   onClick={() => react(w, e)}
-                  className={`px-3 py-1.5 rounded-full text-sm transition active:scale-90 tabular-nums ${l.includes(uid) ? "bg-emerald-400/20 ring-1 ring-emerald-400 text-emerald-200" : "bg-[#171b19] border border-white/[0.06]"}`}
+                  className={`tactile px-3 py-1.5 rounded-full text-sm tabular-nums ${l.includes(uid) ? "bg-emerald-400/20 ring-1 ring-emerald-400 text-emerald-200" : "bg-[#171a19] border border-white/[0.06]"}`}
                 >
                   {e} {l.length}
                 </button>
@@ -2900,7 +3013,7 @@ function StatsTab({ me, rows }) {
     data.unshift({ date: "start", v: +base });
   }
   return (
-    <div className="space-y-4 max-w-3xl mx-auto view-enter">
+    <div className="space-y-4 max-w-2xl mx-auto view-enter">
       <div className="grid grid-cols-2 gap-2.5">
         {[
           ["Sessions", me.total, "text-emerald-400"],
@@ -2931,7 +3044,7 @@ function StatsTab({ me, rows }) {
               <LineChart data={data}>
                 <XAxis dataKey="date" stroke="#71717a" fontSize={11} />
                 <YAxis stroke="#71717a" fontSize={11} domain={["auto", "auto"]} />
-                <Tooltip contentStyle={{ background: "#111413", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12 }} />
+                <Tooltip contentStyle={{ background: "#111312", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12 }} />
                 <Line dataKey="v" stroke="#22d3ee" strokeWidth={2.5} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
@@ -2947,7 +3060,7 @@ function StatsTab({ me, rows }) {
             <BarChart data={rows.map((r) => ({ name: r.profile?.name || "?", s: r.total }))}>
               <XAxis dataKey="name" stroke="#71717a" fontSize={11} />
               <YAxis allowDecimals={false} stroke="#71717a" fontSize={11} />
-              <Tooltip contentStyle={{ background: "#111413", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12 }} />
+              <Tooltip contentStyle={{ background: "#111312", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12 }} />
               <Bar dataKey="s" fill="#4ade80" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -2981,6 +3094,7 @@ export default function SemesterGymPortal() {
   const [freestyleStart, setFreestyleStart] = useState(false);
   const [editWorkout, setEditWorkout] = useState(null);
   const [account, setAccount] = useState(false);
+  const [statsOverviewOpen, setStatsOverviewOpen] = useState(false);
   const [drawer, setDrawer] = useState(null);
   const [champ, setChamp] = useState(undefined);
 
@@ -3087,7 +3201,7 @@ export default function SemesterGymPortal() {
 
   if (user === undefined || (user && profiles === null)) {
     return (
-      <div className="min-h-screen bg-[#090b0a] text-zinc-400 flex items-center justify-center gap-2.5 text-sm font-semibold">
+      <div className="min-h-screen bg-[#090a0a] text-zinc-400 flex items-center justify-center gap-2.5 text-sm font-semibold">
         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
         Loading…
       </div>
@@ -3099,7 +3213,7 @@ export default function SemesterGymPortal() {
   const profile = profiles[user.uid];
   if (!profile) {
     return (
-      <div className="min-h-screen bg-[#090b0a] text-zinc-100 p-6 max-w-md mx-auto">
+      <div className="min-h-screen bg-[#090a0a] text-zinc-100 p-6 max-w-md mx-auto">
         <style>{APP_STYLES}</style>
         <div className="app-card p-6 view-enter">
           <h2 className="text-2xl font-black tracking-tight mb-4">Set up your competitor profile</h2>
@@ -3130,37 +3244,48 @@ export default function SemesterGymPortal() {
   return (
     <div className="app-shell pb-28 overflow-x-hidden">
       <style>{APP_STYLES}</style>
-      <header className="app-header sticky top-0 z-40 h-16 border-b flex items-center px-4 sm:px-6 gap-3.5">
+      <header className="app-header sticky top-0 z-40 h-16 border-b flex items-center px-4 sm:px-6 gap-3">
         <img src="/logo.png" alt="" className="h-8 w-auto" />
         <b className="app-brand font-black text-lg">Sieben<span className="text-emerald-400">.</span></b>
         {tab === "activeWorkout" && (
-          <button onClick={() => navigateTo("profile")} className="text-xs text-emerald-300 hover:text-emerald-200 font-bold px-2.5 py-1.5 rounded-lg bg-emerald-400/10 transition">
+          <button onClick={() => navigateTo("profile")} className="tactile text-xs text-emerald-300 font-bold px-2.5 py-1.5 rounded-lg bg-emerald-400/10">
             ← Profile
           </button>
         )}
         {tab !== "activeWorkout" && workoutPaused && (
           <button
             onClick={() => setTab("activeWorkout")}
-            className="text-[11px] font-bold text-amber-200 bg-amber-400/10 hover:bg-amber-400/15 border border-amber-400/30 rounded-lg px-2.5 py-1.5 transition active:scale-95"
+            className="tactile text-[11px] font-bold text-amber-200 bg-amber-400/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5"
           >
-            Ⅱ Workout paused · Resume
+            Ⅱ Paused · Resume
           </button>
         )}
-        <nav className="hidden md:flex gap-1 ml-5">
+        <nav className="hidden md:flex gap-1 ml-4">
           {TABS.map(([k, l]) => (
             <button
               key={k}
               onClick={() => navigateTo(k)}
-              className={`px-3.5 py-2 rounded-xl text-sm font-bold transition ${tab === k ? "app-tab-active" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"}`}
+              className={`tactile px-3.5 py-2 rounded-xl text-sm font-bold ${tab === k ? "app-tab-active" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"}`}
             >
               {l}
             </button>
           ))}
         </nav>
-        <button className="ml-auto flex items-center gap-2.5 hover:opacity-90 transition" onClick={() => setAccount(true)}>
-          <span className="text-sm font-semibold text-zinc-300 hidden sm:block">{profile.name}</span>
-          <Avatar p={profile} size="w-8 h-8" text="text-base" />
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={() => setStatsOverviewOpen(true)}
+            aria-label="Monthly overview"
+            title="Monthly overview"
+            className="tactile app-secondary px-2.5 py-2 flex items-center gap-1.5 text-xs font-bold text-emerald-300"
+          >
+            <BarChart3 size={16} />
+            <span className="hidden sm:inline">Stats</span>
+          </button>
+          <button className="tactile flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-white/[0.05]" onClick={() => setAccount(true)}>
+            <Avatar p={profile} size="w-8 h-8" text="text-base" />
+            <span className="text-sm font-semibold text-zinc-300 hidden sm:block">{profile.name}</span>
+          </button>
+        </div>
       </header>
 
       <main className="app-main mx-auto">
@@ -3295,7 +3420,7 @@ export default function SemesterGymPortal() {
           <button
             key={k}
             onClick={() => navigateTo(k)}
-            className={`py-3 flex flex-col items-center gap-1 text-[10px] font-bold transition ${tab === k ? "app-tab-active" : "text-zinc-500"}`}
+            className={`tactile py-3 flex flex-col items-center gap-1 text-[10px] font-bold ${tab === k ? "app-tab-active" : "text-zinc-500"}`}
           >
             <I size={20} />
             {l}
@@ -3303,6 +3428,16 @@ export default function SemesterGymPortal() {
         ))}
       </nav>
 
+      {statsOverviewOpen && (
+        <StatsOverviewModal
+          uid={user.uid}
+          workouts={workouts}
+          restDays={restDays}
+          me={me}
+          goal={profile.weeklyGoal}
+          onClose={() => setStatsOverviewOpen(false)}
+        />
+      )}
       {account && <AccountModal user={user} profile={profile} onClose={() => setAccount(false)} />}
       {drawer && rows.find((r) => r.uid === drawer) && (
         <ProfileDrawer row={rows.find((r) => r.uid === drawer)} workouts={workouts} onClose={() => setDrawer(null)} />
